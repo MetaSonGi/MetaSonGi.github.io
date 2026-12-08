@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 전기공압 · 모터 실습 시뮬레이터</title>
+<style>
+:root{--bg:#e9edf2;--panel:#fff;--line:#d3d9e1;--ink:#1f2937;--muted:#6b7280;--accent:#2563eb;--bad:#dc2626}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;font-size:13px}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:8px;padding:7px 12px;background:#1e293b;color:#f1f5f9;flex-wrap:wrap}
+header h1{font-size:15px;margin:0 10px 0 0;font-weight:700;white-space:nowrap}
+header .sep{width:1px;height:22px;background:#475569}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:#94a3b8}
+header button{background:#334155;color:#f1f5f9;border-color:#475569;white-space:nowrap}
+header button:hover{background:#3d4b61}
+header button.active{background:#475569;border-color:#94a3b8}
+#runBtn{font-weight:700;min-width:84px}
+#runBtn.on{background:#15803d;border-color:#16a34a}#runBtn.off{background:#b91c1c;border-color:#dc2626}
+.swatches{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.sw{width:17px;height:17px;border-radius:50%;border:2px solid #475569;cursor:pointer}
+.sw.cur{border-color:#fde047}
+.hl{font-size:12px;color:#cbd5e1}
+main{flex:1;display:flex;min-height:0}
+#palette{width:180px;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:10px}
+#palette h3{font-size:12px;color:var(--muted);margin:12px 0 6px;font-weight:700}
+#palette h3:first-child{margin-top:0}
+.pitem{display:block;width:100%;text-align:left;margin-bottom:5px;padding:7px 9px;border-radius:6px;user-select:none;touch-action:none}
+.pitem small{display:block;color:var(--muted);font-size:11px}
+.pitem.air{border-left:4px solid #3b82f6}.pitem.elec{border-left:4px solid #ef4444}.pitem.motor{border-left:4px solid #8b5cf6}.pitem.sens{border-left:4px solid #10b981}
+#stage{flex:1;position:relative;min-width:0;overflow:hidden}
+#view{position:absolute;inset:0}
+#view canvas{display:block;touch-action:none}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#475569;text-align:center;line-height:1.7}
+#empty>div{background:rgba(255,255,255,.85);padding:14px 20px;border-radius:10px}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:80%;z-index:6}
+#toast.show{opacity:.92}
+#status{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:#374151;max-width:calc(100% - 240px)}
+#minimap{position:absolute;right:10px;bottom:10px;width:200px;height:130px;border:1px solid #94a3b8;border-radius:6px;background:#f8fafc;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+#boxsel{position:absolute;display:none;border:1.5px dashed #f59e0b;background:rgba(245,158,11,.1);pointer-events:none}
+#side{width:320px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;padding:9px;background:#f8fafc;color:var(--muted);font-weight:600}
+.tabs button.cur{background:#fff;color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+.pane{flex:1;overflow:auto;padding:12px;display:none}
+.pane.cur{display:block}
+.muted{color:var(--muted)}
+.field{margin:10px 0}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.field input[type=text],.field input[type=number],.field select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.field input[type=range]{width:100%}
+.btnrow{display:flex;gap:6px;margin:6px 0}
+.btnrow button{flex:1;padding:5px 4px}
+.danger{color:#fff;background:var(--bad);border-color:var(--bad)}
+.offbox{border:1px solid #c7d2fe;background:#f5f7ff;border-radius:8px;padding:2px 10px 10px;margin:10px 0}
+.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.exCat{margin:14px 0 8px;font-size:13px;color:#334155;border-bottom:2px solid #e2e8f0;padding-bottom:4px}
+.ex{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
+.ex h4{margin:0 0 6px;font-size:13px}
+.ex p{margin:4px 0;line-height:1.5}
+.ex ol{margin:6px 0;padding-left:18px;line-height:1.55;color:#374151}
+.ex .btns{display:flex;gap:6px;margin-top:8px}
+.ex .btns button{flex:1}
+.ex .btns .pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+#log div{padding:5px 0;border-bottom:1px dashed var(--line);line-height:1.4}
+#log .w{color:var(--bad)}
+#log .t{color:var(--muted);font-size:11px;margin-right:6px}
+.help{line-height:1.65;color:#374151}
+.help h4{margin:14px 0 4px}
+.help kbd{background:#f1f5f9;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+/* PLC 가이드 */
+#guideBtn{background:#2563eb!important;border-color:#3b82f6!important;font-weight:700}
+#guide{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+#guide.open{display:flex}
+.gWin{background:#fff;border-radius:12px;width:min(1180px,100%);height:min(860px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.gHead{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#1e293b;color:#f1f5f9}
+.gHead b{font-size:15px}.gHead button{margin-left:auto;background:#334155;color:#fff;border-color:#475569}
+.gMain{flex:1;display:flex;min-height:0}
+#gNav{width:200px;flex:none;border-right:1px solid var(--line);padding:10px;overflow:auto;background:#f8fafc}
+#gNav button{display:block;width:100%;text-align:left;margin-bottom:4px;border:0;background:transparent;padding:8px 10px;border-radius:6px;font-weight:600;color:#334155}
+#gNav button.cur{background:#dbeafe;color:#1d4ed8}
+#gNav button:hover{background:#e2e8f0}
+#gBody{flex:1;overflow:auto;padding:18px 26px 40px;line-height:1.7;color:#1f2937;font-size:13.5px}
+#gBody h1{font-size:20px;margin:0 0 12px}#gBody h2{font-size:16px;margin:24px 0 8px;padding-bottom:4px;border-bottom:2px solid #e2e8f0}
+#gBody h3{font-size:14px;margin:18px 0 6px;color:#1d4ed8}
+#gBody ol,#gBody ul{padding-left:22px}#gBody li{margin:3px 0}
+#gBody code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:0 4px;font-family:Consolas,monospace;font-size:12.5px}
+#gBody kbd{background:#fff;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-family:Consolas,monospace;font-size:12px}
+.gT{border-collapse:collapse;margin:8px 0 12px;width:100%;max-width:820px}
+.gT th,.gT td{border:1px solid #e2e8f0;padding:5px 9px;text-align:left;vertical-align:top}.gT th{background:#f1f5f9}
+.gNote{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;color:#92400e}
+.gCode{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:10px 14px;font-family:Consolas,monospace;font-size:12.5px;overflow:auto}
+.gLad{overflow-x:auto;margin:8px 0 12px;background:#fbfdff;border:1px solid #e2e8f0;border-radius:8px;padding:6px}
+.gLad svg{display:block}
+.gW,.gC,.gR{fill:none;stroke:#1f2937;stroke-width:2}.gC{stroke-width:2.4}.gR{stroke-width:4;stroke:#0f172a}
+.gD{font:700 12px Consolas,monospace;fill:#1d4ed8;text-anchor:middle}.gM{font-size:11px;fill:#64748b;text-anchor:middle}
+.gN{font-size:12px;font-weight:700;fill:#0f766e}.gB{fill:#fff;stroke:#1f2937;stroke-width:2}
+.gBt{font:700 12px Consolas,monospace;fill:#1f2937;text-anchor:middle}.gBt2{font:12px Consolas,monospace;fill:#1d4ed8;text-anchor:middle}
+.helpLink{color:#2563eb;cursor:pointer;text-decoration:underline}
+/* 래더 편집기 */
+#ladder{position:absolute;left:0;right:0;bottom:0;height:54%;background:#fff;border-top:3px solid #1e293b;display:none;flex-direction:column;box-shadow:0 -6px 20px rgba(0,0,0,.15);z-index:5}
+#ladder.open{display:flex}
+.ldhead{display:flex;gap:10px;align-items:center;padding:6px 10px;background:#f1f5f9;border-bottom:1px solid var(--line)}
+.ldhead b{white-space:nowrap}
+#ldStat{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#ldClose{margin-left:auto}
+#ladder button{white-space:nowrap}
+#ldRun.on{background:#16a34a;color:#fff;border-color:#16a34a}#ldRun.off{background:#9ca3af;color:#fff;border-color:#9ca3af}
+.ldmain{flex:1;display:flex;min-height:0}
+#ldBody{flex:1;overflow:auto;padding:10px}
+#ldSide{flex:0 0 30%;max-width:230px;min-width:140px;border-left:1px solid var(--line);overflow:auto;padding:8px 10px;font-size:12px}
+#ldSide h4{margin:4px 0 6px}
+.ldfoot{padding:6px 10px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.ldfoot .pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.ldfoot .muted{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rung{display:flex;align-items:stretch;margin-bottom:10px;min-height:64px}
+.rnum{width:28px;color:var(--muted);font-weight:700;padding-top:24px;font-family:Consolas,monospace}
+.rail{width:4px;background:#1e293b;border-radius:2px;flex:none}
+.rbody{flex:1;display:flex;align-items:flex-start;position:relative;padding:6px 0;min-width:0}
+.rbody::before{content:'';position:absolute;left:0;right:0;top:30px;height:2px;background:#94a3b8}
+.rbody.on::before{background:#16a34a}
+.col{display:flex;flex-direction:column;gap:6px;position:relative;padding:0 8px;align-items:center}
+.col.par{border-left:2px solid #94a3b8;border-right:2px solid #94a3b8;border-radius:2px;margin:0 2px}
+.ct,.coil{background:#fff;border:2px solid #cbd5e1;border-radius:6px;padding:2px 6px 4px;position:relative;text-align:center;z-index:1}
+.ct.on{border-color:#16a34a;background:#dcfce7}
+.coil{border-color:#94a3b8;margin-right:8px;flex:none}
+.coil.on{border-color:#dc2626;background:#fee2e2}
+.sym{font-family:Consolas,monospace;font-weight:700;font-size:14px;letter-spacing:1px;line-height:16px}
+.ct .row,.coil .row{display:flex;gap:3px;align-items:center;justify-content:center}
+.ct select,.coil select{font-size:11px;padding:1px}
+.ct input,.coil input{width:46px;font-size:12px;font-family:Consolas,monospace;text-transform:uppercase;padding:2px 3px;border:1px solid var(--line);border-radius:4px}
+input.bad{border-color:#dc2626;background:#fee2e2}
+.ct .x{position:absolute;top:-9px;right:-9px;width:18px;height:18px;padding:0;border-radius:50%;font-size:11px;line-height:1;display:none;background:#dc2626;color:#fff;border:0}
+.ct:hover .x{display:block}
+.or{font-size:11px;padding:1px 6px;color:var(--muted);border-style:dashed;position:relative;z-index:1}
+.ser{position:relative;z-index:1;margin:14px 6px 0;font-size:11px;padding:3px 7px;border-style:dashed;flex:none}
+.grow{flex:1}
+.kf input{width:54px}
+.hide{display:none}
+.rctl{display:flex;flex-direction:column;gap:2px;margin-left:6px}
+.rctl button{padding:0 7px;font-size:11px}
+.dev{display:inline-block;min-width:36px;text-align:center;margin:2px;padding:2px 4px;border-radius:4px;background:#e5e7eb;font-family:Consolas,monospace;font-size:11px}
+.dev.on{background:#16a34a;color:#fff}.devY.on{background:#dc2626}
+/* 래더 v2 */
+.ldhead{flex-wrap:wrap;row-gap:4px}
+#ldChal{max-width:230px;font-size:12px;padding:3px}
+#ldPause.on{background:#f59e0b;color:#fff;border-color:#f59e0b}
+#ldStep:disabled{opacity:.45;cursor:default}
+.scanl{font-size:12px;color:var(--muted);white-space:nowrap}.scanl input{width:46px;font-size:12px;padding:2px 3px}
+.cmt{font-size:10.5px;color:#0f766e;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.ct.cmp input{width:40px}.ct.cmp select[data-f=op]{width:42px}
+.coil.fn{border-color:#7c3aed}.coil.fn.on{background:#ede9fe;border-color:#7c3aed}
+.coil input{width:44px}
+.dev.fx{cursor:pointer}.dev.forced{outline:2px solid #f59e0b;outline-offset:1px}
+.dev.sp{background:#e0e7ff}.dev.dw{background:#ede9fe;color:#5b21b6;min-width:50px}
+.cmrow{display:flex;gap:4px;align-items:center;margin:2px 0}.cmrow code{width:34px;font-size:11px}.cmrow input{flex:1;min-width:0;font-size:11px;padding:2px 4px;border:1px solid var(--line);border-radius:4px}
+.chal{border:2px solid #2563eb;background:#eff6ff;border-radius:10px;padding:8px 12px;margin-bottom:12px}
+.chal p{margin:6px 0;line-height:1.55}
+.chhead{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.chhead b{font-size:13.5px;margin-right:4px}
+.chhead .pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chal .lv{font-size:11px;background:#dbeafe;color:#1d4ed8;border-radius:10px;padding:1px 8px}
+.iochip{display:inline-block;font-size:11.5px;background:#fff;border:1px solid #bfdbfe;border-radius:6px;padding:1px 6px;margin:2px 4px 2px 0}
+.chres{margin-top:8px;border-radius:8px;padding:6px 10px}.chres.pass{background:#dcfce7;border:1px solid #86efac}.chres.fail{background:#fef2f2;border:1px solid #fecaca}
+.chres ol{margin:4px 0 0;padding-left:4px;list-style:none;font-size:12px;line-height:1.6}.chres li.ok{color:#15803d}.chres li.ng{color:#b91c1c}.chres li span{color:#7f1d1d}
+#ilBox{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;z-index:60;padding:20px}
+#ilBox.open{display:flex}
+.ilWin{background:#fff;border-radius:12px;width:min(520px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#ilText{margin:12px 14px 0;height:min(420px,60vh);font:13px/1.5 Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚙ 3D 전기공압 · 모터 실습</h1>
+  <button id="runBtn" class="on">■ 정지</button>
+  <span class="sep"></span>
+  <span class="hl">전선 색</span><div class="swatches" id="swatches"></div>
+  <span class="sep"></span>
+  <button id="vTop" title="Space">평면</button><button id="vIso1" title="F1">등각 1</button><button id="vIso2" title="F2">등각 2</button>
+  <button id="fitBtn">전체 보기</button><button id="gridBtn" class="active">격자</button><button id="mapBtn" class="active">미니맵</button>
+  <span class="sep"></span>
+  <button id="delSel">선택 삭제</button><button id="delLinks">연결 모두 해제</button><button id="clearAll">새로 시작</button>
+  <span class="sep"></span>
+  <button id="guideBtn">📘 PLC 가이드</button>
+  <span class="sep"></span>
+  <button id="saveBtn">파일 저장</button><button id="loadBtn">파일 열기</button>
+  <input type="file" id="fileIn" accept=".json" hidden>
+</header>
+<main>
+  <aside id="palette"></aside>
+  <div id="stage">
+    <div id="view"></div>
+    <div id="empty"><div><b>작업대가 비어 있습니다</b><br>왼쪽 목록에서 부품을 클릭하거나 끌어다 놓으세요.<br>오른쪽 <b>실습 과제</b> 탭에서 과제를 불러올 수도 있습니다.</div></div>
+    <div id="boxsel"></div>
+    <canvas id="minimap" width="200" height="130"></canvas>
+    <div id="status"></div>
+    <div id="ladder">
+      <div class="ldhead"><b id="ldTitle"></b><span id="ldStat"></span>
+        <select id="ldChal" title="요구사항 자동 채점 과제"></select>
+        <button id="ldRun"></button><button id="ldPause">⏸ 일시정지</button><button id="ldStep" title="일시정지 중 한 스캔만 실행">1스캔</button>
+        <label class="scanl" title="스캔 주기 (1~200 ms)">스캔 <input id="ldScan" type="number" min="1" max="200" value="10">ms</label>
+        <button id="ldClose">닫기 ✕</button></div>
+      <div class="ldmain">
+        <div id="ldBody"></div>
+        <aside id="ldSide">
+          <h4>디바이스 모니터</h4><div id="ldDev"></div>
+          <div id="ldCmtPane" class="hide"><h4>디바이스 코멘트</h4><div id="ldCmt"></div></div>
+          <h4>명령어 요약</h4>
+          <div class="muted" style="line-height:1.6">
+            <b>a / b</b>: ON·OFF 일 때 통전 · <b>↑ / ↓</b>: 상승·하강 1스캔<br><b>비교</b>: [D0 &gt;= K10] 처럼 값 비교<br>
+            <b>OUT · SET · RST · PLS · PLF</b><br><b>OUT T0 K30</b>: 3초 타이머 · <b>OUT C0 K5</b>: 카운터<br>
+            <b>MOV · ADD · SUB · MUL · DIV · INC · DEC</b> (P = 상승 시 1회)<br>
+            X0~7 · Y0~7 · M0~63 · T0~15 · C0~15 · D0~127<br>특수: M8000 항상ON · M8002 첫스캔 · M8013 1초클록<br>D60 아날로그 입력 · D61 아날로그 출력 · D62 바코드<br>D100~D104 자동 창고 (목표·현재·재고·빈칸·재고칸)
+          </div>
+        </aside>
+      </div>
+      <div class="ldfoot"><button id="ldAdd" class="pri">+ 렁 추가</button><button id="ldClear">전체 지우기</button><button id="ldCmtBtn">🏷 코멘트</button><button id="ldIL">니모닉 보기</button><button id="ldRef">📗 명령어 참조</button><button id="ldHelp">📘 래더 작성법</button><span class="muted">빨간 칸은 잘못된 디바이스입니다. 모니터의 X 를 클릭하면 배선 없이 강제 ON/OFF 할 수 있습니다.</span></div>
+    </div>
+    <div id="toast"></div>
+  </div>
+  <aside id="side">
+    <div class="tabs">
+      <button data-tab="props" class="cur">속성 · 도움말</button>
+      <button data-tab="ex">실습 과제</button>
+      <button data-tab="logp">기록</button>
+    </div>
+    <div class="pane cur" id="props"></div>
+    <div class="pane" id="ex"></div>
+    <div class="pane" id="logp"><div id="log"></div></div>
+  </aside>
+</main>
+<div id="guide"><div class="gWin"><div class="gHead"><b>📘 PLC 가이드 — 래더 작성법 · 브랜드별 설정법</b><button id="gClose">닫기 ✕</button></div>
+  <div class="gMain"><nav id="gNav"></nav><div id="gBody"></div></div></div></div>
+<div id="ilBox"><div class="ilWin"><div class="gHead"><b>니모닉 (IL · 미쓰비시 표기)</b><button id="ilCopy" style="margin-left:auto">복사</button><button id="ilClose" style="margin-left:6px">닫기 ✕</button></div>
+  <textarea id="ilText" readonly spellcheck="false"></textarea><p class="muted" style="margin:6px 14px 12px">GX Works 의 니모닉 입력 창에 붙여넣거나, 손으로 옮겨 적을 때 참고하세요. 병렬 블록 직렬 연결은 ANB 로 표현합니다.</p></div></div>
+<script src="js/three.min.js"></script>
+<script>window.THREE || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
+<script src="js/sim.js"></script>
+<script src="js/view3d.js"></script>
+<script src="js/plclink.js"></script>
+<script src="js/challenge.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

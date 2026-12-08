@@ -1,0 +1,1468 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전기공압 실습 시뮬레이터</title>
+<style>
+:root{
+  --bg:#e9edf2; --panel:#ffffff; --line:#d3d9e1; --ink:#1f2937; --muted:#6b7280;
+  --accent:#2563eb; --accent2:#f59e0b; --ok:#16a34a; --bad:#dc2626;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;font-size:13px}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#1e293b;color:#f1f5f9;flex-wrap:wrap}
+header h1{font-size:15px;margin:0 12px 0 0;font-weight:700;letter-spacing:-.2px}
+header .sep{width:1px;height:22px;background:#475569}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:#94a3b8}
+header button{background:#334155;color:#f1f5f9;border-color:#475569}
+header button:hover{background:#3d4b61}
+#runBtn{font-weight:700;min-width:96px}
+#runBtn.on{background:#15803d;border-color:#16a34a}
+#runBtn.off{background:#b91c1c;border-color:#dc2626}
+.swatches{display:flex;gap:5px;align-items:center}
+.sw{width:18px;height:18px;border-radius:50%;border:2px solid #475569;cursor:pointer}
+.sw.cur{border-color:#fde047;box-shadow:0 0 0 2px #1e293b inset}
+.hl{font-size:12px;color:#cbd5e1}
+main{flex:1;display:flex;min-height:0}
+#palette{width:178px;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:10px}
+#palette h3{font-size:12px;color:var(--muted);margin:10px 0 6px;font-weight:700}
+#palette h3:first-child{margin-top:0}
+.pitem{display:block;width:100%;text-align:left;margin-bottom:5px;padding:7px 9px;border-radius:6px;user-select:none;touch-action:none}
+.pitem small{display:block;color:var(--muted);font-size:11px}
+.pitem.air{border-left:4px solid #3b82f6}
+.pitem.elec{border-left:4px solid #ef4444}
+.pitem.sens{border-left:4px solid #10b981}
+#stage{flex:1;position:relative;min-width:0}
+#svg{width:100%;height:100%;display:block;touch-action:none;cursor:default;
+  background-color:#eef1f5;
+  background-image:linear-gradient(#dfe4ea 1px,transparent 1px),linear-gradient(90deg,#dfe4ea 1px,transparent 1px);
+  background-size:20px 20px}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#64748b;text-align:center;line-height:1.7}
+#empty b{color:#334155}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:80%}
+#toast.show{opacity:.92}
+#status{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:#374151}
+#side{width:310px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;padding:9px;background:#f8fafc;color:var(--muted);font-weight:600}
+.tabs button.cur{background:#fff;color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+.pane{flex:1;overflow:auto;padding:12px;display:none}
+.pane.cur{display:block}
+.muted{color:var(--muted)}
+.field{margin:10px 0}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.field input[type=text],.field input[type=number],.field select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.field input[type=range]{width:100%}
+.danger{color:#fff;background:var(--bad);border-color:var(--bad)}
+.danger:hover{background:#b91c1c}
+.ex{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
+.ex h4{margin:0 0 6px;font-size:13px}
+.ex p{margin:4px 0;line-height:1.5}
+.ex ol{margin:6px 0;padding-left:18px;line-height:1.55;color:#374151}
+.ex .btns{display:flex;gap:6px;margin-top:8px}
+.ex .btns button{flex:1}
+.ex .btns .pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+#log div{padding:5px 0;border-bottom:1px dashed var(--line);line-height:1.4}
+#log .w{color:var(--bad)}
+#log .t{color:var(--muted);font-size:11px;margin-right:6px}
+.help{line-height:1.65;color:#374151}
+.help h4{margin:14px 0 4px}
+.help kbd{background:#f1f5f9;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+
+/* ---------- 래더 편집기 ---------- */
+#ladder{position:absolute;left:0;right:0;bottom:0;height:54%;background:#fff;border-top:3px solid #1e293b;display:none;flex-direction:column;box-shadow:0 -6px 20px rgba(0,0,0,.15);z-index:5}
+#ladder.open{display:flex}
+.ldhead{display:flex;gap:10px;align-items:center;padding:6px 10px;background:#f1f5f9;border-bottom:1px solid var(--line)}
+#ldClose{margin-left:auto}
+#ldRun.on{background:#16a34a;color:#fff;border-color:#16a34a}
+#ldRun.off{background:#9ca3af;color:#fff;border-color:#9ca3af}
+.ldmain{flex:1;display:flex;min-height:0}
+#ldBody{flex:1;overflow:auto;padding:10px}
+#ldSide{flex:0 0 30%;max-width:230px;min-width:140px;border-left:1px solid var(--line);overflow:auto;padding:8px 10px;font-size:12px}
+#ladder button{white-space:nowrap}
+.ldhead b{white-space:nowrap}
+#ldStat{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ldfoot .muted{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#ldSide h4{margin:4px 0 6px}
+.ldfoot{padding:6px 10px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.ldfoot .pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.rung{display:flex;align-items:stretch;margin-bottom:10px;min-height:64px}
+.rnum{width:28px;color:var(--muted);font-weight:700;padding-top:24px;font-family:Consolas,monospace}
+.rail{width:4px;background:#1e293b;border-radius:2px;flex:none}
+.rbody{flex:1;display:flex;align-items:flex-start;position:relative;padding:6px 0;min-width:0}
+.rbody::before{content:'';position:absolute;left:0;right:0;top:30px;height:2px;background:#94a3b8}
+.rbody.on::before{background:#16a34a}
+.col{display:flex;flex-direction:column;gap:6px;position:relative;padding:0 8px;align-items:center}
+.col.par{border-left:2px solid #94a3b8;border-right:2px solid #94a3b8;border-radius:2px;margin:0 2px}
+.ct,.coil{background:#fff;border:2px solid #cbd5e1;border-radius:6px;padding:2px 6px 4px;position:relative;text-align:center;z-index:1}
+.ct.on{border-color:#16a34a;background:#dcfce7}
+.coil{border-color:#94a3b8}
+.coil.on{border-color:#dc2626;background:#fee2e2}
+.sym{font-family:Consolas,monospace;font-weight:700;font-size:14px;letter-spacing:1px;line-height:16px}
+.ct .row,.coil .row{display:flex;gap:3px;align-items:center;justify-content:center}
+.ct select,.coil select{font-size:11px;padding:1px}
+.ct input,.coil input{width:46px;font-size:12px;font-family:Consolas,monospace;text-transform:uppercase;padding:2px 3px;border:1px solid var(--line);border-radius:4px}
+input.bad{border-color:#dc2626;background:#fee2e2}
+.ct .x{position:absolute;top:-9px;right:-9px;width:18px;height:18px;padding:0;border-radius:50%;font-size:11px;line-height:1;display:none;background:#dc2626;color:#fff;border:0}
+.ct:hover .x{display:block}
+.or{font-size:11px;padding:1px 6px;color:var(--muted);border-style:dashed;position:relative;z-index:1}
+.ser{position:relative;z-index:1;margin:14px 6px 0;font-size:11px;padding:3px 7px;border-style:dashed;flex:none}
+.grow{flex:1}
+.coil{margin-right:8px;flex:none}
+.kf input{width:54px}
+.hide{display:none}
+.rctl{display:flex;flex-direction:column;gap:2px;margin-left:6px}
+.rctl button{padding:0 7px;font-size:11px}
+.dev{display:inline-block;min-width:36px;text-align:center;margin:2px;padding:2px 4px;border-radius:4px;background:#e5e7eb;font-family:Consolas,monospace;font-size:11px}
+.dev.on{background:#16a34a;color:#fff}
+.devY.on{background:#dc2626}
+/* ---------- SVG ---------- */
+svg text{font-family:inherit;pointer-events:none;user-select:none}
+.body{stroke:#8a96a5;stroke-width:1.5}
+.bodyA{fill:#f7f9fb}
+.bodyE{fill:#2b323c;stroke:#151a21}
+.ttl,.lbl,.small,.tiny,.plbl,.mk,.miniT,.swTxt,.lcdT{text-anchor:middle}
+.ttl{font-size:12px;font-weight:700;fill:#1f2937}
+.ttlL{font-size:12px;font-weight:700;fill:#1f2937}
+.big{font-size:15px}
+.lbl{font-size:11px;font-weight:700;fill:#1f2937}
+.small{font-size:11px;fill:#374151}
+.tiny{font-size:9.5px;fill:#4b5563}
+.plbl{font-size:9.5px;font-weight:700;fill:#334155}
+.mk{font-size:10px;font-weight:700;fill:#b45309}
+.mkl{stroke:#b45309;stroke-width:2}
+.E .ttl,.E .ttlL,.E .lbl,.E .tiny,.E .small{fill:#e8edf3}
+.ports.E .plbl{fill:#cbd5e1}
+.E text.red{fill:#f87171}
+.metal{fill:#cfd6de;stroke:#8a96a5}
+.bowl{fill:#dbeafe;stroke:#64748b}
+.gauge{fill:#fff;stroke:#475569;stroke-width:2}
+.tick{stroke:#475569;stroke-width:1.5}
+.needle{stroke:#dc2626;stroke-width:2;stroke-linecap:round}
+.hub{fill:#334155}
+.swOn{fill:#16a34a}.swOff{fill:#9ca3af}
+.swTxt{font-size:10.5px;font-weight:700;fill:#fff}
+.ctl{cursor:pointer}
+.barrel{fill:none;stroke:#475569;stroke-width:2}
+.ch{fill:#eef2f7}.chP{fill:#93c5fd}
+.piston{fill:#64748b}
+.rod{fill:#d5dbe3;stroke:#64748b}
+.rodend{fill:#94a3b8;stroke:#475569}
+.ln{stroke:#1f2937;stroke-width:1.6;fill:none}
+.exh{fill:#1f2937}
+.vbox{fill:#fff;stroke:#1f2937;stroke-width:1.6}
+.vbox.act{fill:#e8f0ff}
+.sol{fill:#fff;stroke:#1f2937;stroke-width:1.6}
+.sol.on{fill:#facc15}
+.mini{fill:#e2e8f0;stroke:#64748b}
+.E .mini{fill:#475569;stroke:#94a3b8}
+.miniT{font-size:13px;font-weight:700;fill:#1f2937}
+.E .miniT{fill:#fff}
+.led{fill:#3f3f46;stroke:#18181b}
+.led.onG{fill:#22c55e;filter:drop-shadow(0 0 4px #22c55e)}
+.led.onR{fill:#ef4444;filter:drop-shadow(0 0 4px #ef4444)}
+.coil{fill:#e5e7eb;stroke:#9ca3af}
+.coil.on{fill:#facc15}
+.blade{stroke:#e5e7eb;stroke-width:3;stroke-linecap:round}
+.bezel{fill:#11161c;stroke:#64748b;stroke-width:2}
+.btn.g{fill:#16a34a}.btn.r{fill:#dc2626}
+.btn.pr{filter:brightness(.7)}
+.lever{stroke:#d1d5db;stroke-width:6;stroke-linecap:round}
+.hub2{fill:#9ca3af}
+.lcd{fill:#0f2a1a;stroke:#4b5563}
+.lcdT{font-size:12px;font-weight:700;fill:#4ade80;font-family:Consolas,monospace}
+.bz{fill:#3f4650;stroke:#64748b}
+.bz.on{fill:#f59e0b}
+.bzh{fill:#111}
+.lsbody{fill:#475569;stroke:#1f2937}
+.lsLever{stroke:#334155;stroke-width:4;stroke-linecap:round}
+.roller{fill:#e5e7eb;stroke:#334155;stroke-width:2}
+.thread{fill:#cbd5e1;stroke:#64748b}
+.face{fill:#f59e0b;stroke:#92400e}
+.selbox{fill:none;stroke:#f59e0b;stroke-width:2;stroke-dasharray:6 4}
+/* ports */
+.port{cursor:crosshair}
+.port .hit{fill:transparent}
+.ap{fill:#dbeafe;stroke:#2563eb;stroke-width:2.5}
+.api{fill:#1e3a8a}
+.jk{fill:#facc15;stroke:#111;stroke-width:1.5}
+.port.red .jk{fill:#dc2626}.port.blk .jk{fill:#1f2937;stroke:#9ca3af}
+.port.blu .jk{fill:#2563eb}.port.brn .jk{fill:#8b5a2b}
+.jki{fill:#000;opacity:.55}
+.port:hover .jk,.port:hover .ap{stroke:#f59e0b;stroke-width:3.5}
+.port.compat .jk,.port.compat .ap{stroke:#22c55e;stroke-width:3.5}
+.port.from .jk,.port.from .ap{stroke:#f59e0b;stroke-width:4}
+/* links */
+.link{cursor:pointer}
+.link .hit{stroke:transparent;stroke-width:14;fill:none}
+.wire{stroke-width:3.2;fill:none;stroke-linecap:round;opacity:.9}
+.wire.live{opacity:1;filter:drop-shadow(0 0 3px rgba(255,90,90,.95))}
+.tube{stroke:#9fb0c4;stroke-width:5.5;fill:none;stroke-linecap:round}
+.tube.pres{stroke:#2563eb;stroke-dasharray:10 6;animation:flow .5s linear infinite}
+.tube.leak{stroke:#f97316;stroke-dasharray:4 4;animation:flow .3s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-16}}
+.link.sel .wire,.link.sel .tube{filter:drop-shadow(0 0 5px #f59e0b)}
+.temp{fill:none;stroke:#f59e0b;stroke-width:3;stroke-dasharray:6 5;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚙ 전기공압 실습 시뮬레이터</h1>
+  <button id="runBtn" class="on">■ 정지</button>
+  <span class="sep"></span>
+  <span class="hl">전선 색</span>
+  <div class="swatches" id="swatches"></div>
+  <span class="sep"></span>
+  <button id="delSel">선택 삭제</button>
+  <button id="delLinks">연결 모두 해제</button>
+  <button id="clearAll">새로 시작</button>
+  <span class="sep"></span>
+  <button id="fitBtn">화면 맞춤</button>
+  <button id="saveBtn">파일 저장</button>
+  <button id="loadBtn">파일 열기</button>
+  <input type="file" id="fileIn" accept=".json" hidden>
+</header>
+<main>
+  <aside id="palette"></aside>
+  <div id="stage">
+    <svg id="svg">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10z" fill="#1f2937"/>
+        </marker>
+      </defs>
+      <g id="world">
+        <g id="compLayer"></g>
+        <g id="linkLayer"></g>
+        <g id="portLayer"></g>
+        <path id="temp" class="temp" d=""/>
+      </g>
+    </svg>
+    <div id="empty"><div><b>작업대가 비어 있습니다</b><br>왼쪽 목록에서 부품을 클릭하거나 끌어다 놓으세요.<br>오른쪽 <b>실습 과제</b> 탭에서 과제를 불러올 수도 있습니다.</div></div>
+    <div id="ladder">
+      <div class="ldhead"><b id="ldTitle"></b><span id="ldStat"></span><button id="ldRun"></button><button id="ldClose">닫기 ✕</button></div>
+      <div class="ldmain">
+        <div id="ldBody"></div>
+        <aside id="ldSide">
+          <h4>디바이스 모니터</h4><div id="ldDev"></div>
+          <h4>명령어</h4>
+          <div class="muted" style="line-height:1.6">
+            <b>a</b> ┤ ├ 접점: 디바이스 ON 이면 통전<br>
+            <b>b</b> ┤/├ 접점: 디바이스 OFF 이면 통전<br>
+            <b>+ 접점</b>: 직렬(AND) 추가<br><b>+ OR</b>: 병렬(OR) 추가<br>
+            <b>OUT</b>: 렁이 통전되는 동안 ON<br><b>SET / RST</b>: ON 유지 / 해제<br>
+            <b>OUT T0 K30</b>: 3초 타이머 (K10 = 1초)<br><b>OUT C0 K5</b>: 5회 카운터<br><b>RST C0</b>: 카운터 리셋<br>
+            X0~7 입력 · Y0~7 출력 · M0~63 내부릴레이 · T0~15 · C0~15
+          </div>
+        </aside>
+      </div>
+      <div class="ldfoot"><button id="ldAdd" class="pri">+ 렁 추가</button><button id="ldClear">전체 지우기</button><span class="muted">입력칸에 디바이스(예: X0, M3, T0)를 입력하세요. 빨간 칸은 잘못된 디바이스입니다.</span></div>
+    </div>
+    <div id="toast"></div>
+    <div id="status"></div>
+  </div>
+  <aside id="side">
+    <div class="tabs">
+      <button data-tab="props" class="cur">속성 · 도움말</button>
+      <button data-tab="ex">실습 과제</button>
+      <button data-tab="logp">기록</button>
+    </div>
+    <div class="pane cur" id="props"></div>
+    <div class="pane" id="ex"></div>
+    <div class="pane" id="logp"><div id="log"></div></div>
+  </aside>
+</main>
+
+<script>
+'use strict';
+/* =========================================================
+   기본 유틸
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const SVGNS = 'http://www.w3.org/2000/svg';
+const GRID = 10;
+const snap = v => Math.round(v / GRID) * GRID;
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const T = (x, y, s, cls = 'lbl') => `<text x="${x}" y="${y}" class="${cls}">${s}</text>`;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+let comps = [], links = [], nextId = 1, byId = {};
+let running = true;
+let sel = null;            // {kind:'comp'|'link', id}
+let view = {x: 40, y: 40, k: 1};
+let wireColor = '#dc2626';
+const WIRE_COLORS = ['#dc2626', '#111827', '#2563eb', '#eab308', '#16a34a', '#f8fafc'];
+
+/* =========================================================
+   부품 정의
+   ========================================================= */
+const P = (id, k, x, y, o = {}) => Object.assign({id, k, x, y}, o);
+const E = (id, x, y, label = '', c = 'yel', o = {}) => P(id, 'elec', x, y, Object.assign({label, c}, o));
+
+function tgtLabel(c) {
+  const cy = byId[c.props.target];
+  return cy && cy.type === 'cyl' ? esc(cy.props.name) + c.props.end : '미지정';
+}
+
+const DEFS = {
+  /* ---------- 공압 ---------- */
+  service: {
+    label: '서비스 유닛', desc: '압축공기 공급원', grp: 'air', w: 110, h: 166,
+    init: () => ({on: true}),
+    ports: [P('out', 'air', 55, 146, {label: 'OUT', lx: 26, ly: 4})],
+    draw(c) {
+      const on = c.props.on && running, p = on ? 0.5 : 0, ang = -120 + p * 240;
+      return `<rect class="body bodyA" width="110" height="166" rx="8"/>${T(55, 17, '서비스 유닛', 'ttl')}
+      <rect x="12" y="28" width="30" height="10" rx="2" class="metal"/>
+      <path d="M15 38 h24 v38 q0 14 -12 14 q-12 0 -12 -14z" class="bowl"/>
+      <circle cx="76" cy="58" r="22" class="gauge"/>
+      ${[-120, -60, 0, 60, 120].map(a => `<line x1="76" y1="39" x2="76" y2="43" class="tick" transform="rotate(${a} 76 58)"/>`).join('')}
+      <line x1="76" y1="58" x2="76" y2="41" class="needle" transform="rotate(${ang} 76 58)"/><circle cx="76" cy="58" r="2.5" class="hub"/>
+      ${T(76, 96, p.toFixed(1) + ' MPa', 'small')}
+      <g data-ctl="svc" class="ctl"><rect x="10" y="104" width="90" height="22" rx="11" class="${c.props.on ? 'swOn' : 'swOff'}"/>${T(55, 119, c.props.on ? '공기 공급 ON' : '공기 공급 OFF', 'swTxt')}</g>`;
+    }
+  },
+  dist: {
+    label: '공기 분배기', desc: '공기를 여러 갈래로 분배', grp: 'air', w: 240, h: 66,
+    init: () => ({}),
+    ports: [0, 1, 2, 3, 4, 5, 6, 7].map(i => P('p' + i, 'air', Math.round(24 + i * 27.4), 41)),
+    draw() {
+      return `<rect class="body bodyA" width="240" height="66" rx="8"/>${T(120, 16, '공기 분배기', 'ttl')}<rect x="8" y="27" width="224" height="28" rx="5" class="metal"/>`;
+    }
+  },
+  cyl: {
+    label: '복동 실린더', desc: 'A: 전진측, B: 후진측', grp: 'air', w: 318, h: 104, named: 'cyl',
+    init: () => ({}), st: () => ({pos: 0}),
+    ports: [P('A', 'air', 45, 84, {label: 'A', lx: -16, ly: 4}), P('B', 'air', 165, 84, {label: 'B', lx: 16, ly: 4})],
+    draw(c) {
+      const pos = c.st.pos || 0, px = 26 + pos * 100, tip = px + 176, n = esc(c.props.name);
+      return `<rect class="body bodyA" width="318" height="104" rx="8"/>${T(10, 17, '복동 실린더 ' + n, 'ttlL')}
+      <rect x="20" y="26" width="170" height="40" rx="4" class="barrel"/>
+      <rect x="22" y="28" width="${px - 22}" height="36" class="${c.st.pa ? 'chP' : 'ch'}"/>
+      <rect x="${px + 10}" y="28" width="${Math.max(0, 188 - px - 10)}" height="36" class="${c.st.pb ? 'chP' : 'ch'}"/>
+      <rect x="${px}" y="25" width="10" height="42" rx="2" class="piston"/>
+      <rect x="${px + 10}" y="41" width="${tip - px - 10}" height="10" class="rod"/>
+      <rect x="${tip}" y="35" width="8" height="22" rx="2" class="rodend"/>
+      <path d="M45 66 V76 M165 66 V76" class="ln"/>
+      <line x1="210" y1="70" x2="210" y2="80" class="mkl"/><line x1="310" y1="70" x2="310" y2="80" class="mkl"/>
+      ${T(210, 93, n + '0', 'mk')}${T(306, 93, n + '1', 'mk')}`;
+    }
+  },
+  v52s: {
+    label: '편측 SOL 밸브', desc: '5포트 2위치, 스프링 복귀', grp: 'air', w: 200, h: 140,
+    init: () => ({}), st: () => ({pos: 'b'}),
+    ports: [P('A', 'air', 82, 20, {label: 'A', lx: -15, ly: 4}), P('B', 'air', 108, 20, {label: 'B', lx: 15, ly: 4}),
+      P('P', 'air', 95, 122, {label: 'P', lx: -15, ly: 4}), E('ya', 18, 122, '', 'red'), E('yb', 42, 122, '', 'blk')],
+    draw: c => drawValve(c, false)
+  },
+  v52d: {
+    label: '양측 SOL 밸브', desc: '5포트 2위치, 메모리형', grp: 'air', w: 200, h: 140,
+    init: () => ({}), st: () => ({pos: 'b'}),
+    ports: [P('A', 'air', 82, 20, {label: 'A', lx: -15, ly: 4}), P('B', 'air', 108, 20, {label: 'B', lx: 15, ly: 4}),
+      P('P', 'air', 95, 122, {label: 'P', lx: -15, ly: 4}),
+      E('y1a', 18, 122, '', 'red'), E('y1b', 42, 122, '', 'blk'), E('y2a', 158, 122, '', 'red'), E('y2b', 182, 122, '', 'blk')],
+    draw: c => drawValve(c, true)
+  },
+  speed: {
+    label: '스피드 컨트롤러', desc: '유량 조절로 속도 제어', grp: 'air', w: 110, h: 84,
+    init: () => ({pct: 50}),
+    ports: [P('in', 'air', 14, 52), P('out', 'air', 96, 52)],
+    draw(c) {
+      return `<rect class="body bodyA" width="110" height="84" rx="8"/>${T(55, 16, '스피드 컨트롤러', 'ttl')}
+      <path d="M22 52 H40 M70 52 H88" class="ln"/><path d="M40 44 q15 8 30 0 M40 60 q15 -8 30 0" class="ln"/>
+      <path d="M44 66 L66 38" class="ln" marker-end="url(#arr)"/>
+      <g data-ctl="spdDown" class="ctl"><circle cx="16" cy="30" r="9" class="mini"/>${T(16, 34.5, '−', 'miniT')}</g>
+      <g data-ctl="spdUp" class="ctl"><circle cx="94" cy="30" r="9" class="mini"/>${T(94, 34.5, '+', 'miniT')}</g>
+      ${T(55, 79, '개도 ' + c.props.pct + '%', 'small')}`;
+    }
+  },
+  /* ---------- 전기 ---------- */
+  power: {
+    label: '파워 서플라이', desc: 'DC 24V 전원', grp: 'elec', w: 140, h: 166, dark: true,
+    init: () => ({on: true}),
+    ports: [0, 1, 2, 3].map(i => E('p' + i, 32, 80 + i * 24, '', 'red')).concat([0, 1, 2, 3].map(i => E('n' + i, 108, 80 + i * 24, '', 'blk'))),
+    draw(c) {
+      const on = c.props.on;
+      return `<rect class="body bodyE" width="140" height="166" rx="8"/>${T(70, 17, 'DC 24V 전원', 'ttl')}
+      <g data-ctl="pwr" class="ctl"><rect x="38" y="25" width="64" height="22" rx="11" class="${on ? 'swOn' : 'swOff'}"/>${T(70, 40, on ? 'ON' : 'OFF', 'swTxt')}</g>
+      <circle cx="120" cy="36" r="5" class="led ${on && running ? 'onR' : ''}"/>
+      ${T(32, 64, '+24V', 'lbl red')}${T(108, 64, '0V', 'lbl')}`;
+    }
+  },
+  pb: {
+    label: '푸시버튼 모듈', desc: 'PB1·PB2 (a·b 접점)', grp: 'elec', w: 180, h: 168, dark: true,
+    init: () => ({}), st: () => ({p1: false, p2: false}),
+    ports: [[1, 50], [2, 130]].flatMap(([n, cx]) => [
+      E(`b${n}no1`, cx - 16, 110), E(`b${n}no2`, cx + 16, 110), E(`b${n}nc1`, cx - 16, 146), E(`b${n}nc2`, cx + 16, 146)]),
+    draw(c) {
+      const b = (n, cx, on, col) => `<g data-ctl="pb${n}" class="ctl"><circle cx="${cx}" cy="44" r="22" class="bezel"/><circle cx="${cx}" cy="44" r="${on ? 15 : 17}" class="btn ${col} ${on ? 'pr' : ''}"/></g>
+        ${T(cx, 80, 'PB' + n, 'lbl')}${T(cx, 96, 'a접점 (NO)', 'tiny')}${T(cx, 132, 'b접점 (NC)', 'tiny')}`;
+      return `<rect class="body bodyE" width="180" height="168" rx="8"/>${b(1, 50, c.st.p1, 'g')}${b(2, 130, c.st.p2, 'r')}`;
+    }
+  },
+  tog: {
+    label: '유지형 스위치', desc: '토글 (ON/OFF 유지)', grp: 'elec', w: 110, h: 172, dark: true,
+    init: () => ({on: false}),
+    ports: [E('com', 55, 102, 'COM', 'yel', {ly: 20}), E('no', 28, 148, 'NO'), E('nc', 82, 148, 'NC')],
+    draw(c) {
+      const on = c.props.on, ang = on ? -28 : 28;
+      return `<rect class="body bodyE" width="110" height="172" rx="8"/>${T(55, 15, '유지형 스위치', 'tiny')}
+      <g data-ctl="tog" class="ctl"><circle cx="55" cy="48" r="22" class="bezel"/><line x1="55" y1="48" x2="55" y2="24" class="lever" transform="rotate(${ang} 55 48)"/><circle cx="55" cy="48" r="6" class="hub2"/></g>
+      ${T(55, 84, on ? 'ON' : 'OFF', 'lbl')}<line x1="55" y1="102" x2="${on ? 28 : 82}" y2="148" class="blade"/>`;
+    }
+  },
+  relay: {
+    label: '릴레이', desc: '코일 A1·A2, 2c 접점', grp: 'elec', w: 170, h: 166, dark: true, named: 'K',
+    init: () => ({}), st: () => ({on: false}),
+    ports: [E('a1', 58, 44, 'A1'), E('a2', 112, 44, 'A2'),
+      E('nc1', 45, 82, 'NC', 'yel', {lx: -24, ly: 4}), E('c1', 45, 112, 'COM', 'yel', {lx: -27, ly: 4}), E('no1', 45, 142, 'NO', 'yel', {lx: -24, ly: 4}),
+      E('nc2', 125, 82, 'NC', 'yel', {lx: 24, ly: 4}), E('c2', 125, 112, 'COM', 'yel', {lx: 27, ly: 4}), E('no2', 125, 142, 'NO', 'yel', {lx: 24, ly: 4})],
+    draw(c) {
+      const on = c.st.on;
+      return `<rect class="body bodyE" width="170" height="166" rx="8"/>${T(12, 23, esc(c.props.name), 'ttlL big')}${T(85, 22, '릴레이', 'tiny')}
+      <circle cx="152" cy="17" r="5" class="led ${on ? 'onG' : ''}"/>
+      <rect x="72" y="36" width="26" height="16" class="coil ${on ? 'on' : ''}"/>
+      <line x1="45" y1="112" x2="45" y2="${on ? 142 : 82}" class="blade"/><line x1="125" y1="112" x2="125" y2="${on ? 142 : 82}" class="blade"/>`;
+    }
+  },
+  timer: {
+    label: '타이머', desc: 'ON 딜레이 타이머', grp: 'elec', w: 170, h: 172, dark: true, named: 'T',
+    init: () => ({sec: 3}), st: () => ({on: false, t: 0, done: false}),
+    ports: [E('a1', 58, 44, 'A1'), E('a2', 112, 44, 'A2'),
+      E('com', 85, 116, 'COM', 'yel', {ly: -12}), E('nc', 45, 148, 'NC'), E('no', 125, 148, 'NO')],
+    draw(c) {
+      const s = c.st;
+      return `<rect class="body bodyE" width="170" height="172" rx="8"/>${T(12, 23, esc(c.props.name), 'ttlL big')}${T(85, 22, 'ON 딜레이', 'tiny')}
+      <circle cx="152" cy="17" r="5" class="led ${s.done ? 'onG' : ''}"/>
+      <rect x="72" y="36" width="26" height="16" class="coil ${s.on ? 'on' : ''}"/>
+      <rect x="42" y="70" width="86" height="22" rx="3" class="lcd"/>${T(85, 86, (s.t || 0).toFixed(1) + ' / ' + c.props.sec + ' s', 'lcdT')}
+      <g data-ctl="tmDown" class="ctl"><circle cx="24" cy="81" r="9" class="mini"/>${T(24, 85.5, '−', 'miniT')}</g>
+      <g data-ctl="tmUp" class="ctl"><circle cx="146" cy="81" r="9" class="mini"/>${T(146, 85.5, '+', 'miniT')}</g>
+      <line x1="85" y1="116" x2="${s.done ? 125 : 45}" y2="148" class="blade"/>`;
+    }
+  },
+  counter: {
+    label: '카운터', desc: '프리셋 카운터', grp: 'elec', w: 190, h: 174, dark: true, named: 'C',
+    init: () => ({preset: 3}), st: () => ({n: 0, done: false, prev: false}),
+    ports: [E('ca', 25, 44), E('cb', 60, 44), E('ra', 130, 44), E('rb', 165, 44),
+      E('com', 95, 120, 'COM', 'yel', {ly: -12}), E('nc', 55, 150, 'NC'), E('no', 135, 150, 'NO')],
+    draw(c) {
+      const s = c.st;
+      return `<rect class="body bodyE" width="190" height="174" rx="8"/>${T(12, 23, esc(c.props.name), 'ttlL big')}${T(95, 22, '프리셋 카운터', 'tiny')}
+      <circle cx="172" cy="17" r="5" class="led ${s.done ? 'onG' : ''}"/>
+      ${T(42, 66, 'CNT (계수)', 'tiny')}${T(148, 66, 'RST (리셋)', 'tiny')}
+      <rect x="52" y="76" width="86" height="22" rx="3" class="lcd"/>${T(95, 92, (s.n || 0) + ' / ' + c.props.preset, 'lcdT')}
+      <g data-ctl="cnDown" class="ctl"><circle cx="34" cy="87" r="9" class="mini"/>${T(34, 91.5, '−', 'miniT')}</g>
+      <g data-ctl="cnUp" class="ctl"><circle cx="156" cy="87" r="9" class="mini"/>${T(156, 91.5, '+', 'miniT')}</g>
+      <line x1="95" y1="120" x2="${s.done ? 135 : 55}" y2="150" class="blade"/>`;
+    }
+  },
+  lamp: {
+    label: '램프 · 부저', desc: '표시등과 경보 부저', grp: 'elec', w: 170, h: 134, dark: true,
+    init: () => ({color: 'red'}), st: () => ({lamp: false, bz: false}),
+    ports: [E('l1', 28, 112), E('l2', 68, 112), E('z1', 102, 112), E('z2', 142, 112)],
+    draw(c) {
+      const col = {red: '#ef4444', green: '#22c55e', yellow: '#facc15', white: '#f8fafc'}[c.props.color] || '#ef4444';
+      const on = c.st.lamp;
+      return `<rect class="body bodyE" width="170" height="134" rx="8"/>
+      <g data-ctl="lampColor" class="ctl"><circle cx="48" cy="48" r="25" class="bezel"/><circle cx="48" cy="48" r="18" fill="${on ? col : '#3f4650'}" stroke="${col}" stroke-width="2.5" ${on ? `style="filter:drop-shadow(0 0 12px ${col})"` : ''}/></g>
+      <rect x="104" y="28" width="36" height="40" rx="6" class="bz ${c.st.bz ? 'on' : ''}"/>
+      ${[0, 1, 2].map(i => `<circle cx="${114 + i * 8}" cy="48" r="2" class="bzh"/>`).join('')}
+      ${T(48, 92, 'LAMP', 'tiny')}${T(122, 92, 'BUZZER', 'tiny')}`;
+    }
+  },
+  plc: {
+    label: 'PLC (래더)', desc: 'X0~7 입력 · Y0~7 출력', grp: 'elec', w: 300, h: 196, dark: true, named: 'PLC',
+    init: () => ({run: true, prog: [{cols: [[{t: 'NO', d: 'X0'}]], coil: {op: 'OUT', d: 'Y0', k: 10}}]}),
+    st: () => ({pw: false, run: false, x: Array(8).fill(false), y: Array(8).fill(false), m: Array(64).fill(false), tm: {}, cn: {}, mon: null}),
+    ports: [E('pv', 22, 46, '+24V', 'red'), E('pg', 52, 46, '0V', 'blk')]
+      .concat([0, 1, 2, 3, 4, 5, 6, 7].map(i => E('x' + i, 22 + i * 30, 102, 'X' + i)))
+      .concat([0, 1, 2, 3, 4, 5, 6, 7].map(i => E('y' + i, 22 + i * 30, 162, 'Y' + i)))
+      .concat([E('com', 272, 162, 'COM', 'red')]),
+    draw(c) {
+      const s = c.st, run = c.props.run;
+      const leds = (arr, y, col) => arr.map((v, i) => `<circle cx="${22 + i * 30}" cy="${y}" r="4" class="led ${v && s.pw ? col : ''}"/>`).join('');
+      return `<rect class="body bodyE" width="300" height="196" rx="8"/>${T(12, 22, esc(c.props.name), 'ttlL big')}${T(104, 22, '래더 PLC', 'tiny')}
+      <circle cx="130" cy="41" r="5" class="led ${s.run ? 'onG' : s.pw ? 'onR' : ''}"/>
+      <g data-ctl="plcRun" class="ctl"><rect x="146" y="30" width="62" height="22" rx="11" class="${run ? 'swOn' : 'swOff'}"/>${T(177, 45, run ? 'RUN' : 'STOP', 'swTxt')}</g>
+      <g data-ctl="plcEdit" class="ctl"><rect x="214" y="30" width="78" height="22" rx="5" fill="#2563eb"/>${T(253, 45, '래더 편집', 'swTxt')}</g>
+      ${T(272, 86, '입력', 'tiny')}${T(272, 146, '출력', 'tiny')}
+      ${leds(s.x, 82, 'onG')}${leds(s.y, 142, 'onR')}`;
+    }
+  },
+  /* ---------- 센서 ---------- */
+  ls: {
+    label: '리미트 스위치', desc: '실린더 끝단 검출', grp: 'sens', w: 130, h: 126,
+    init: () => ({target: '', end: '0'}), st: () => ({act: false, man: false}),
+    ports: [E('com', 25, 102, 'COM'), E('no', 65, 102, 'NO'), E('nc', 105, 102, 'NC')],
+    draw(c) {
+      const a = c.st.act;
+      return `<rect class="body bodyA" width="130" height="126" rx="8"/>${T(10, 17, 'LS  ' + tgtLabel(c), 'ttlL')}
+      <circle cx="116" cy="13" r="5" class="led ${a ? 'onR' : ''}"/>
+      <rect x="18" y="52" width="94" height="28" rx="4" class="lsbody"/>
+      <g data-ctl="lsPress" class="ctl"><rect x="40" y="18" width="72" height="36" fill="transparent"/>
+        <line x1="96" y1="52" x2="62" y2="${a ? 42 : 28}" class="lsLever"/><circle cx="58" cy="${a ? 40 : 26}" r="8" class="roller"/></g>
+      ${T(65, 71, '리미트 스위치', 'tiny')}`.replace('class="tiny"', 'class="tiny" style="fill:#e5e7eb"');
+    }
+  },
+  prox: {
+    label: '근접 센서 (PNP)', desc: '3선식, 실린더 위치 검출', grp: 'sens', w: 130, h: 126,
+    init: () => ({target: '', end: '1'}), st: () => ({act: false, man: false, pw: false}),
+    ports: [E('pv', 25, 102, '+V', 'brn'), E('pg', 65, 102, '0V', 'blu'), E('out', 105, 102, 'OUT', 'blk')],
+    draw(c) {
+      const on = c.st.act && c.st.pw;
+      return `<rect class="body bodyA" width="130" height="126" rx="8"/>${T(10, 17, '근접센서  ' + tgtLabel(c), 'ttlL')}
+      <circle cx="116" cy="13" r="5" class="led ${on ? 'onR' : ''}"/>
+      <rect x="18" y="38" width="80" height="26" rx="3" class="thread"/>
+      <g data-ctl="lsPress" class="ctl"><rect x="98" y="34" width="16" height="34" rx="3" class="face"/></g>
+      <circle cx="34" cy="51" r="4" class="led ${on ? 'onR' : ''}"/>
+      ${T(65, 84, 'PNP · 3선식', 'tiny')}`;
+    }
+  }
+};
+
+function drawValve(c, dbl) {
+  const s = c.st, a = s.pos === 'a', off = a ? 70 : 20;
+  const solL = dbl ? (s.s1 || s.man1) : (s.sol || s.man1);
+  const solR = dbl && (s.s2 || s.man2);
+  return `<rect class="body bodyA" width="200" height="140" rx="8"/>${T(8, 16, dbl ? '5/2 양측' : '5/2 편측', 'ttlL')}
+  <path d="M82 28 V35 M108 28 V35 M95 85 V114 M75 85 V94 M115 85 V94" class="ln"/>
+  <path d="M69 94 h12 l-6 8z M109 94 h12 l-6 8z" class="exh"/>
+  ${T(30, 104, dbl ? 'Y1' : 'Y', 'tiny')}${dbl ? T(170, 104, 'Y2', 'tiny') : ''}
+  <circle cx="30" cy="140" r="0"/>
+  <g transform="translate(${off},35)">
+    <rect width="50" height="50" class="vbox ${a ? 'act' : ''}"/><rect x="50" width="50" height="50" class="vbox ${!a ? 'act' : ''}"/>
+    <path d="M25 50 L12.5 3" class="ln" marker-end="url(#arr)"/>
+    <path d="M38 0 L44.5 47" class="ln" marker-end="url(#arr)"/>
+    <path d="M5 50 v-8 M1 42 h8" class="ln"/>
+    <path d="M75 50 L87.5 3" class="ln" marker-end="url(#arr)"/>
+    <path d="M62 0 L55.5 47" class="ln" marker-end="url(#arr)"/>
+    <path d="M95 50 v-8 M91 42 h8" class="ln"/>
+    <g data-ctl="man1" class="ctl"><rect x="-22" y="12" width="22" height="26" class="sol ${solL ? 'on' : ''}"/><path d="M-22 38 L0 12" class="ln"/></g>
+    ${dbl ? `<g data-ctl="man2" class="ctl"><rect x="100" y="12" width="22" height="26" class="sol ${solR ? 'on' : ''}"/><path d="M100 38 L122 12" class="ln"/></g>`
+          : `<path d="M100 25 l3 -8 l4 16 l4 -16 l4 16 l3 -8" class="ln"/>`}
+  </g>`;
+}
+
+/* 부품별 닫힌 접점 (전기적으로 연결되는 단자 쌍) */
+function contacts(c) {
+  const s = c.st, p = c.props;
+  switch (c.type) {
+    case 'power': return [['p0', 'p1'], ['p0', 'p2'], ['p0', 'p3'], ['n0', 'n1'], ['n0', 'n2'], ['n0', 'n3']];
+    case 'pb': return [s.p1 ? ['b1no1', 'b1no2'] : ['b1nc1', 'b1nc2'], s.p2 ? ['b2no1', 'b2no2'] : ['b2nc1', 'b2nc2']];
+    case 'tog': return [p.on ? ['com', 'no'] : ['com', 'nc']];
+    case 'relay': return s.on ? [['c1', 'no1'], ['c2', 'no2']] : [['c1', 'nc1'], ['c2', 'nc2']];
+    case 'timer': case 'counter': return [s.done ? ['com', 'no'] : ['com', 'nc']];
+    case 'ls': return [s.act ? ['com', 'no'] : ['com', 'nc']];
+    case 'prox': return s.pw && s.act ? [['out', 'pv']] : [];
+    case 'plc': return s.pw && s.run ? s.y.map((v, i) => v ? ['y' + i, 'com'] : null).filter(Boolean) : [];
+  }
+  return [];
+}
+
+/* =========================================================
+   PLC 래더 실행 엔진
+   ========================================================= */
+const DEV_LIM = {X: 8, Y: 8, M: 64, T: 16, C: 16};
+function parseDev(s) {
+  const m = /^([XYMTC])(\d{1,2})$/.exec(String(s || '').trim().toUpperCase());
+  if (!m) return null;
+  const n = +m[2];
+  return n < DEV_LIM[m[1]] ? {t: m[1], n} : null;
+}
+function plcScan(c, dt) {
+  const s = c.st;
+  if (!(c.props.run && s.pw && running)) {
+    s.run = false; s.y = Array(8).fill(false); s.m = Array(64).fill(false); s.tm = {}; s.cn = {}; s.mon = null;
+    return;
+  }
+  s.run = true;
+  const val = d => {
+    if (!d) return false;
+    switch (d.t) {
+      case 'X': return s.x[d.n];
+      case 'Y': return s.y[d.n];
+      case 'M': return s.m[d.n];
+      case 'T': return !!(s.tm[d.n] && s.tm[d.n].done);
+      case 'C': return !!(s.cn[d.n] && s.cn[d.n].done);
+    }
+  };
+  const mon = [];
+  for (const r of c.props.prog) {
+    const cm = r.cols.map(col => col.map(ct => { const v = val(parseDev(ct.d)); return ct.t === 'NC' ? !v : v; }));
+    const pwr = cm.every(col => col.some(Boolean));
+    const d = parseDev(r.coil.d), op = r.coil.op, k = Math.max(1, +r.coil.k || 1);
+    if (d) {
+      if (d.t === 'T') {
+        const t = s.tm[d.n] || (s.tm[d.n] = {acc: 0, done: false, k});
+        t.k = k;
+        if (op === 'RST') { if (pwr) { t.acc = 0; t.done = false; } }
+        else if (pwr) { t.acc = Math.min(t.acc + dt * 10, k); t.done = t.acc >= k; }
+        else { t.acc = 0; t.done = false; }
+      } else if (d.t === 'C') {
+        const q = s.cn[d.n] || (s.cn[d.n] = {n: 0, done: false, prev: false, k});
+        if (op === 'RST') { if (pwr) { q.n = 0; q.done = false; } }
+        else { q.k = k; if (pwr && !q.prev) q.n = Math.min(q.n + 1, 9999); q.prev = pwr; q.done = q.n >= k; }
+      } else if (d.t === 'Y' || d.t === 'M') {
+        const arr = d.t === 'Y' ? s.y : s.m;
+        if (op === 'OUT') arr[d.n] = pwr;
+        else if (op === 'SET') { if (pwr) arr[d.n] = true; }
+        else if (op === 'RST') { if (pwr) arr[d.n] = false; }
+      }
+    }
+    mon.push({cm, pwr});
+  }
+  s.mon = mon;
+}
+
+/* =========================================================
+   Union-Find
+   ========================================================= */
+class UF {
+  constructor() { this.p = new Map(); }
+  f(x) { let p = this.p.get(x); if (p === undefined) { this.p.set(x, x); return x; } if (p === x) return x; const r = this.f(p); this.p.set(x, r); return r; }
+  u(a, b) { const x = this.f(a), y = this.f(b); if (x !== y) this.p.set(x, y); }
+}
+const K = (cid, pid) => cid + ':' + pid;
+const KR = r => r.c + ':' + r.p;
+
+/* =========================================================
+   시뮬레이션
+   ========================================================= */
+let elec = {uf: new UF(), fp: 'VP', fn: 'VN', short: false};
+let air = {uf: new UF(), src: new Set(), vent: new Set()};
+let leakWarned = false;
+
+function atEnd(c, tol) {
+  const cy = byId[c.props.target];
+  if (!cy || cy.type !== 'cyl') return false;
+  return c.props.end === '0' ? cy.st.pos <= tol : cy.st.pos >= 1 - tol;
+}
+
+function solveElec(dt) {
+  const supplies = comps.filter(c => c.type === 'power' && c.props.on && running);
+  let uf, fp, fn, short = false;
+  const en = (c, a, b) => {
+    const x = uf.f(K(c.id, a)), y = uf.f(K(c.id, b));
+    return (x === fp && y === fn) || (x === fn && y === fp);
+  };
+  for (let it = 0; it < 16; it++) {
+    uf = new UF();
+    for (const l of links) if (l.k === 'elec') uf.u(KR(l.a), KR(l.b));
+    for (const c of comps) for (const [a, b] of contacts(c)) uf.u(K(c.id, a), K(c.id, b));
+    for (const c of supplies) { uf.u('VP', K(c.id, 'p0')); uf.u('VN', K(c.id, 'n0')); }
+    fp = uf.f('VP'); fn = uf.f('VN');
+    if (supplies.length && fp === fn) { short = true; break; }
+    let changed = false;
+    for (const c of comps) {
+      if (c.type === 'relay') { const on = en(c, 'a1', 'a2'); if (on !== c.st.on) { c.st.on = on; changed = true; } }
+      if (c.type === 'prox' || c.type === 'plc') {
+        const pw = uf.f(K(c.id, 'pv')) === fp && uf.f(K(c.id, 'pg')) === fn;
+        if (pw !== c.st.pw) { c.st.pw = pw; changed = true; }
+      }
+    }
+    if (!changed) break;
+  }
+  if (short) {
+    supplies.forEach(c => c.props.on = false);
+    log('⚠ 단락(쇼트) 발생! +24V와 0V가 직접 연결되었습니다. 전원이 차단되었습니다. 배선을 확인한 뒤 전원을 다시 켜세요.', true);
+    toast('⚠ 단락 발생 — 전원 차단');
+    for (const c of comps) if (c.type === 'relay') c.st.on = false;
+    elec = {uf: new UF(), fp: 'VP', fn: 'VN', short: true};
+    return;
+  }
+  elec = {uf, fp, fn, short: false};
+  for (const c of comps) {
+    const s = c.st;
+    switch (c.type) {
+      case 'timer':
+        s.on = en(c, 'a1', 'a2');
+        s.t = s.on ? Math.min(s.t + dt, c.props.sec) : 0;
+        s.done = s.on && s.t >= c.props.sec;
+        break;
+      case 'counter': {
+        const cnt = en(c, 'ca', 'cb');
+        if (cnt && !s.prev) s.n++;
+        s.prev = cnt;
+        if (en(c, 'ra', 'rb')) s.n = 0;
+        s.done = s.n >= c.props.preset;
+        break;
+      }
+      case 'v52s': s.sol = en(c, 'ya', 'yb'); break;
+      case 'v52d': s.s1 = en(c, 'y1a', 'y1b'); s.s2 = en(c, 'y2a', 'y2b'); break;
+      case 'lamp': s.lamp = en(c, 'l1', 'l2'); s.bz = en(c, 'z1', 'z2'); break;
+      case 'plc':
+        s.x = s.x.map((_, i) => s.pw && uf.f(K(c.id, 'x' + i)) === fp);
+        plcScan(c, dt);
+        break;
+    }
+  }
+}
+
+function solveAir(dt) {
+  const uf = new UF(), ventKeys = [], srcKeys = [];
+  for (const l of links) if (l.k === 'air') uf.u(KR(l.a), KR(l.b));
+  for (const c of comps) {
+    const s = c.st;
+    if (c.type === 'dist') for (let i = 1; i < 8; i++) uf.u(K(c.id, 'p0'), K(c.id, 'p' + i));
+    if (c.type === 'speed' && c.props.pct > 0) uf.u(K(c.id, 'in'), K(c.id, 'out'));
+    if (c.type === 'service' && c.props.on && running) srcKeys.push(K(c.id, 'out'));
+    if (c.type === 'v52s') s.pos = (s.sol || s.man1) ? 'a' : 'b';
+    if (c.type === 'v52d') {
+      const a = s.s1 || s.man1, b = s.s2 || s.man2;
+      if (a && !b) s.pos = 'a'; else if (b && !a) s.pos = 'b';
+    }
+    if (c.type === 'v52s' || c.type === 'v52d') {
+      if (s.pos === 'a') { uf.u(K(c.id, 'P'), K(c.id, 'A')); ventKeys.push(K(c.id, 'B')); }
+      else { uf.u(K(c.id, 'P'), K(c.id, 'B')); ventKeys.push(K(c.id, 'A')); }
+    }
+  }
+  const src = new Set(srcKeys.map(k => uf.f(k))), vent = new Set(ventKeys.map(k => uf.f(k)));
+  air = {uf, src, vent};
+  const pres = r => src.has(r) && !vent.has(r), vented = r => vent.has(r) && !src.has(r);
+  let leak = [...src].some(r => vent.has(r));
+  if (leak && !leakWarned) log('⚠ 공기 누설: 공급 라인이 배기구로 바로 연결되어 압력이 유지되지 않습니다.', true);
+  leakWarned = leak;
+  for (const c of comps) {
+    if (c.type !== 'cyl') continue;
+    const rA = uf.f(K(c.id, 'A')), rB = uf.f(K(c.id, 'B'));
+    const s = c.st;
+    s.pa = pres(rA); s.pb = pres(rB);
+    let dir = 0;
+    if (s.pa && vented(rB)) dir = 1; else if (s.pb && vented(rA)) dir = -1;
+    let f = 1;
+    for (const sc of comps) if (sc.type === 'speed') {
+      const r = uf.f(K(sc.id, 'in'));
+      if (r === rA || r === rB) f = Math.min(f, sc.props.pct / 100);
+    }
+    const old = s.pos;
+    s.pos = clamp(s.pos + dir * dt / 0.7 * Math.max(f, 0.05), 0, 1);
+    if (old < 1 && s.pos >= 1) s.pos = 1;
+  }
+}
+
+function tick(dt) {
+  for (const c of comps) {
+    if (c.type === 'ls') c.st.act = c.st.man || atEnd(c, 0.001);
+    if (c.type === 'prox') c.st.act = c.st.man || atEnd(c, 0.04);
+  }
+  solveElec(dt);
+  solveAir(dt);
+  buzzer(comps.some(c => c.type === 'lamp' && c.st.bz));
+}
+
+/* 부저 소리 */
+let actx = null, osc = null, gain = null;
+function buzzer(on) {
+  if (!on && !osc) return;
+  try {
+    if (on && !osc) {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      osc = actx.createOscillator(); gain = actx.createGain();
+      osc.type = 'square'; osc.frequency.value = 2400; gain.gain.value = 0.03;
+      osc.connect(gain).connect(actx.destination); osc.start();
+    } else if (!on && osc) { osc.stop(); osc.disconnect(); osc = null; }
+  } catch (e) { osc = null; }
+}
+
+/* =========================================================
+   렌더링
+   ========================================================= */
+const svg = $('#svg'), world = $('#world'), compLayer = $('#compLayer'), linkLayer = $('#linkLayer'), portLayer = $('#portLayer'), tempPath = $('#temp');
+let els = {}, linkEls = {};
+
+function reindex() { byId = Object.fromEntries(comps.map(c => [c.id, c])); }
+function applyView() { world.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`); }
+function portDef(r) { const c = byId[r.c]; return c && DEFS[c.type].ports.find(p => p.id === r.p); }
+function portPos(r) { const c = byId[r.c], p = portDef(r); return {x: c.x + p.x, y: c.y + p.y}; }
+
+function portSVG(p) {
+  const inner = p.k === 'air' ? '<circle r="8" class="ap"/><circle r="3" class="api"/>' : '<circle r="7" class="jk"/><circle r="2.8" class="jki"/>';
+  const lab = p.label ? `<text class="plbl" x="${p.lx || 0}" y="${p.ly ?? 20}">${p.label}</text>` : '';
+  return `<g data-port="${p.id}" class="port ${p.k} ${p.c || ''}" transform="translate(${p.x} ${p.y})"><circle r="12" class="hit"/>${inner}${lab}</g>`;
+}
+
+function makeComp(c) {
+  const d = DEFS[c.type];
+  const g = document.createElementNS(SVGNS, 'g');
+  g.setAttribute('class', 'comp ' + (d.dark ? 'E' : 'A'));
+  g.dataset.cid = c.id;
+  const pg = document.createElementNS(SVGNS, 'g');
+  pg.setAttribute('class', 'ports ' + (d.dark ? 'E' : 'A'));
+  pg.dataset.cid = c.id;
+  pg.innerHTML = d.ports.map(portSVG).join('');
+  compLayer.appendChild(g); portLayer.appendChild(pg);
+  els[c.id] = {g, pg, sig: ''};
+  placeComp(c);
+}
+function placeComp(c) {
+  const e = els[c.id]; const t = `translate(${c.x} ${c.y})`;
+  e.g.setAttribute('transform', t); e.pg.setAttribute('transform', t);
+}
+function refreshComp(c) {
+  const e = els[c.id], d = DEFS[c.type];
+  const isSel = sel && sel.kind === 'comp' && sel.id === c.id;
+  const st = c.type === 'cyl' ? {...c.st, pos: Math.round(c.st.pos * 1000)} : c.type === 'timer' ? {...c.st, t: Math.round(c.st.t * 10)}
+    : c.type === 'plc' ? [c.st.x, c.st.y, c.st.run, c.st.pw] : c.st;
+  const sig = JSON.stringify([st, c.props, running, isSel, (c.type === 'ls' || c.type === 'prox') ? tgtLabel(c) : 0]);
+  if (sig === e.sig) return;
+  e.sig = sig;
+  e.g.innerHTML = d.draw(c) + (isSel ? `<rect class="selbox" x="-5" y="-5" width="${d.w + 10}" height="${d.h + 10}" rx="10"/>` : '');
+}
+
+function linkPathD(a, b, air) {
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  const sag = (air ? 10 : 18) + Math.min(air ? 70 : 120, d * (air ? 0.15 : 0.25));
+  return `M${a.x} ${a.y} C${a.x} ${a.y + sag} ${b.x} ${b.y + sag} ${b.x} ${b.y}`;
+}
+function makeLink(l) {
+  const g = document.createElementNS(SVGNS, 'g');
+  g.setAttribute('class', 'link');
+  g.dataset.lid = l.id;
+  g.innerHTML = `<path class="hit"/><path class="${l.k === 'air' ? 'tube' : 'wire'}" ${l.k === 'elec' ? `stroke="${l.color}"` : ''}/>`;
+  linkLayer.appendChild(g);
+  linkEls[l.id] = {g, cls: ''};
+  placeLink(l);
+}
+function placeLink(l) {
+  const d = linkPathD(portPos(l.a), portPos(l.b), l.k === 'air');
+  for (const p of linkEls[l.id].g.children) p.setAttribute('d', d);
+}
+function refreshLink(l) {
+  const e = linkEls[l.id];
+  let cls = l.k === 'air' ? 'tube' : 'wire';
+  if (l.k === 'air') {
+    const r = air.uf.f(KR(l.a));
+    if (air.src.has(r)) cls += air.vent.has(r) ? ' leak' : ' pres';
+  } else if (!elec.short && elec.uf.f(KR(l.a)) === elec.fp) cls += ' live';
+  const isSel = sel && sel.kind === 'link' && sel.id === l.id;
+  const full = cls + (isSel ? '|s' : '');
+  if (full === e.cls) return;
+  e.cls = full;
+  e.g.classList.toggle('sel', !!isSel);
+  e.g.children[1].setAttribute('class', cls);
+}
+
+function renderAll() {
+  reindex();
+  compLayer.innerHTML = ''; linkLayer.innerHTML = ''; portLayer.innerHTML = '';
+  els = {}; linkEls = {};
+  comps.forEach(makeComp);
+  links.forEach(makeLink);
+  $('#empty').style.display = comps.length ? 'none' : 'flex';
+  renderProps();
+}
+
+function frameUpdate() {
+  if (ladderId) updateLadderMon();
+  comps.forEach(refreshComp);
+  links.forEach(refreshLink);
+  const cyl = comps.filter(c => c.type === 'cyl');
+  $('#status').innerHTML = (running ? '🟢 시뮬레이션 동작 중' : '🔴 정지됨') +
+    (cyl.length ? ' &nbsp;|&nbsp; ' + cyl.map(c => `실린더 ${esc(c.props.name)}: ${c.st.pos >= 1 ? '전진단' : c.st.pos <= 0 ? '후진단' : (Math.round(c.st.pos * 100) + '%')}`).join(', ') : '') +
+    ` &nbsp;|&nbsp; 부품 ${comps.length} · 연결 ${links.length}`;
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  tick(dt);
+  frameUpdate();
+  requestAnimationFrame(loop);
+}
+
+/* =========================================================
+   편집 동작
+   ========================================================= */
+function nextName(type) {
+  if (type === 'cyl') {
+    const used = new Set(comps.filter(c => c.type === 'cyl').map(c => c.props.name));
+    for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') if (!used.has(ch)) return ch;
+    return 'Z';
+  }
+  const pre = DEFS[type].named;
+  const used = new Set(comps.filter(c => c.type === type).map(c => c.props.name));
+  for (let i = 1; ; i++) if (!used.has(pre + i)) return pre + i;
+}
+function addComp(type, x, y, props = {}, id) {
+  const d = DEFS[type];
+  const c = {id: id || (type + nextId++), type, x: snap(x), y: snap(y), props: {...d.init(), ...props}, st: d.st ? d.st() : {}};
+  if (d.named && !c.props.name) c.props.name = nextName(type);
+  if ((type === 'ls' || type === 'prox') && !c.props.target) {
+    const cy = comps.find(k => k.type === 'cyl'); c.props.target = cy ? cy.id : '';
+  }
+  comps.push(c);
+  return c;
+}
+function sameRef(a, b) { return a.c === b.c && a.p === b.p; }
+function tryLink(a, b, color) {
+  if (sameRef(a, b)) return false;
+  const pa = portDef(a), pb = portDef(b);
+  if (!pa || !pb) return false;
+  if (pa.k !== pb.k) { toast('공압 포트(파란 원)와 전기 단자(바나나 잭)는 서로 연결할 수 없습니다.'); return false; }
+  if (links.some(l => (sameRef(l.a, a) && sameRef(l.b, b)) || (sameRef(l.a, b) && sameRef(l.b, a)))) { toast('이미 연결되어 있습니다.'); return false; }
+  if (pa.k === 'air' && links.some(l => l.k === 'air' && [l.a, l.b].some(r => sameRef(r, a) || sameRef(r, b)))) {
+    toast('공압 포트 하나에는 튜브를 하나만 연결할 수 있습니다. 분배기를 사용하세요.'); return false;
+  }
+  const l = {id: 'L' + nextId++, k: pa.k, a, b, color: pa.k === 'air' ? '' : (color || wireColor)};
+  links.push(l);
+  return l;
+}
+function deleteSel() {
+  if (!sel) return;
+  if (sel.kind === 'comp') {
+    const c = byId[sel.id];
+    links = links.filter(l => l.a.c !== sel.id && l.b.c !== sel.id);
+    comps = comps.filter(k => k.id !== sel.id);
+    log(`${DEFS[c.type].label} 삭제`);
+  } else links = links.filter(l => l.id !== sel.id);
+  sel = null;
+  renderAll(); save();
+}
+function select(s) {
+  sel = s;
+  links.forEach(l => { if (linkEls[l.id]) linkEls[l.id].cls = ''; });
+  renderProps();
+}
+
+/* =========================================================
+   포인터 입력
+   ========================================================= */
+let drag = null, pendingLink = null;
+function toWorld(e) { const r = svg.getBoundingClientRect(); return {x: (e.clientX - r.left - view.x) / view.k, y: (e.clientY - r.top - view.y) / view.k}; }
+function refOf(pe) { return {c: pe.closest('[data-cid]').dataset.cid, p: pe.dataset.port}; }
+
+function markCompat(from) {
+  const k = from ? portDef(from).k : null;
+  portLayer.querySelectorAll('.port').forEach(el => {
+    const r = refOf(el);
+    el.classList.toggle('compat', !!from && portDef(r).k === k && !sameRef(r, from));
+    el.classList.toggle('from', !!from && sameRef(r, from));
+  });
+}
+function endLinking() { pendingLink = null; drag = null; tempPath.setAttribute('d', ''); markCompat(null); }
+
+svg.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const t = e.target, w = toWorld(e);
+  const pe = t.closest('[data-port]');
+  if (pe) {
+    const r = refOf(pe);
+    if (pendingLink) { const l = tryLink(pendingLink, r); endLinking(); if (l) { makeLink(l); save(); } return; }
+    drag = {mode: 'link', from: r, sx: e.clientX, sy: e.clientY, moved: false};
+    svg.setPointerCapture(e.pointerId);
+    markCompat(r);
+    return;
+  }
+  if (pendingLink) { endLinking(); }
+  const ce = t.closest('[data-ctl]');
+  if (ce) {
+    const c = byId[ce.closest('[data-cid]').dataset.cid];
+    ctlDown(c, ce.dataset.ctl);
+    drag = {mode: 'ctl', c, ctl: ce.dataset.ctl};
+    svg.setPointerCapture(e.pointerId);
+    return;
+  }
+  const ge = t.closest('.comp');
+  if (ge) {
+    const c = byId[ge.dataset.cid];
+    select({kind: 'comp', id: c.id});
+    drag = {mode: 'move', c, ox: w.x - c.x, oy: w.y - c.y, moved: false};
+    // 맨 앞으로
+    compLayer.appendChild(els[c.id].g); portLayer.appendChild(els[c.id].pg);
+    svg.setPointerCapture(e.pointerId);
+    return;
+  }
+  const le = t.closest('.link');
+  if (le) { select({kind: 'link', id: le.dataset.lid}); return; }
+  select(null);
+  drag = {mode: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y};
+  svg.setPointerCapture(e.pointerId);
+  svg.style.cursor = 'grabbing';
+});
+
+svg.addEventListener('pointermove', e => {
+  const w = toWorld(e);
+  if (pendingLink) { const a = portPos(pendingLink); tempPath.setAttribute('d', linkPathD(a, w, portDef(pendingLink).k === 'air')); }
+  if (!drag) return;
+  if (drag.mode === 'move') {
+    const nx = snap(w.x - drag.ox), ny = snap(w.y - drag.oy), c = drag.c;
+    if (nx !== c.x || ny !== c.y) {
+      c.x = nx; c.y = ny; drag.moved = true; placeComp(c);
+      links.forEach(l => { if (l.a.c === c.id || l.b.c === c.id) placeLink(l); });
+    }
+  } else if (drag.mode === 'pan') {
+    view.x = drag.vx + e.clientX - drag.sx; view.y = drag.vy + e.clientY - drag.sy; applyView();
+  } else if (drag.mode === 'link') {
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
+    tempPath.setAttribute('d', linkPathD(portPos(drag.from), w, portDef(drag.from).k === 'air'));
+  }
+});
+
+svg.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  svg.style.cursor = '';
+  if (d.mode === 'ctl') ctlUp(d.c, d.ctl);
+  else if (d.mode === 'move' && d.moved) save();
+  else if (d.mode === 'link') {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const pe = el && el.closest && el.closest('[data-port]');
+    if (pe && !sameRef(refOf(pe), d.from)) {
+      const l = tryLink(d.from, refOf(pe)); endLinking();
+      if (l) { makeLink(l); save(); }
+    } else if (!d.moved) {
+      pendingLink = d.from;   // 클릭-클릭 방식 연결
+      toast('연결할 다른 단자를 클릭하세요. (취소: Esc)');
+    } else endLinking();
+  }
+});
+
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const k2 = clamp(view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1), 0.3, 2.5);
+  view.x = mx - (mx - view.x) * k2 / view.k; view.y = my - (my - view.y) * k2 / view.k; view.k = k2;
+  applyView();
+}, {passive: false});
+
+function ctlDown(c, n) {
+  const s = c.st, p = c.props;
+  switch (n) {
+    case 'svc': p.on = !p.on; log(`서비스 유닛 공기 공급 ${p.on ? 'ON' : 'OFF'}`); break;
+    case 'pwr': p.on = !p.on; log(`전원 ${p.on ? 'ON' : 'OFF'}`); break;
+    case 'pb1': s.p1 = true; break;
+    case 'pb2': s.p2 = true; break;
+    case 'tog': p.on = !p.on; break;
+    case 'man1': s.man1 = true; break;
+    case 'man2': s.man2 = true; break;
+    case 'lsPress': s.man = true; break;
+    case 'spdUp': p.pct = Math.min(100, p.pct + 10); break;
+    case 'spdDown': p.pct = Math.max(0, p.pct - 10); break;
+    case 'tmUp': p.sec = Math.min(60, +(p.sec + 0.5).toFixed(1)); break;
+    case 'tmDown': p.sec = Math.max(0.5, +(p.sec - 0.5).toFixed(1)); break;
+    case 'cnUp': p.preset = Math.min(99, p.preset + 1); break;
+    case 'cnDown': p.preset = Math.max(1, p.preset - 1); break;
+    case 'plcRun': p.run = !p.run; log(`${p.name} ${p.run ? 'RUN' : 'STOP'}`); break;
+    case 'plcEdit': openLadder(c.id); break;
+    case 'lampColor': { const o = ['red', 'green', 'yellow', 'white']; p.color = o[(o.indexOf(p.color) + 1) % o.length]; break; }
+  }
+  if (sel && sel.kind === 'comp' && sel.id === c.id) renderProps();
+  save();
+}
+function ctlUp(c, n) {
+  const s = c.st;
+  if (n === 'pb1') s.p1 = false;
+  if (n === 'pb2') s.p2 = false;
+  if (n === 'man1') s.man1 = false;
+  if (n === 'man2') s.man2 = false;
+  if (n === 'lsPress') s.man = false;
+}
+
+document.addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSel(); }
+  if (e.key === 'Escape') { if (ladderId) closeLadder(); else { endLinking(); select(null); } }
+});
+
+/* 팔레트 (클릭 또는 드래그로 추가) */
+const palette = $('#palette');
+const GROUPS = [['air', '공압 기기'], ['elec', '전기 기기'], ['sens', '센서 기기']];
+palette.innerHTML = GROUPS.map(([g, t]) => `<h3>${t}</h3>` + Object.entries(DEFS).filter(([, d]) => d.grp === g)
+  .map(([k, d]) => `<button class="pitem ${g}" data-type="${k}">${d.label}<small>${d.desc}</small></button>`).join('')).join('');
+let palDrag = null, cascade = 0;
+palette.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.pitem'); if (!b) return;
+  palDrag = {type: b.dataset.type};
+});
+document.addEventListener('pointerup', e => {
+  if (!palDrag) return;
+  const type = palDrag.type; palDrag = null;
+  const r = svg.getBoundingClientRect(), d = DEFS[type];
+  let x, y;
+  if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) {
+    const w = toWorld(e); x = w.x - d.w / 2; y = w.y - d.h / 2;
+  } else if (e.target.closest && e.target.closest('#palette')) {
+    x = (r.width / 2 - view.x) / view.k - d.w / 2 + cascade * 20; y = (r.height / 2 - view.y) / view.k - d.h / 2 + cascade * 20;
+    cascade = (cascade + 1) % 6;
+  } else return;
+  const c = addComp(type, x, y);
+  renderAll(); select({kind: 'comp', id: c.id}); save();
+  log(`${d.label} 추가`);
+});
+
+/* =========================================================
+   속성 패널
+   ========================================================= */
+const HELP = `<div class="help">
+<h4>기본 조작</h4>
+• 부품 추가: 왼쪽 목록을 <b>클릭</b>하거나 작업대로 <b>끌어다 놓기</b><br>
+• 부품 이동: 부품 몸체를 드래그<br>
+• 화면 이동 / 확대: 빈 곳 드래그 / 마우스 휠<br>
+<h4>연결</h4>
+• <b>공압 튜브</b>: 파란 포트 → 파란 포트로 드래그<br>
+• <b>전선</b>: 바나나 잭 → 바나나 잭으로 드래그<br>
+• 단자를 한 번 클릭한 뒤 다른 단자를 클릭해도 연결됩니다<br>
+• 연결선 클릭 후 <kbd>Delete</kbd> 로 삭제<br>
+<h4>동작</h4>
+• 푸시버튼은 누르고 있는 동안만 ON<br>
+• 밸브의 솔레노이드(네모)를 누르면 <b>수동 조작</b><br>
+• 리미트 스위치 레버를 누르면 수동으로 동작<br>
+• 램프를 클릭하면 색상이 바뀝니다<br>
+<h4>표시</h4>
+• 압력이 걸린 튜브는 <span style="color:#2563eb;font-weight:700">파란 흐름</span>으로 표시<br>
+• 전압(+24V)이 걸린 전선은 빛납니다<br>
+• +24V와 0V가 직접 이어지면 <b>단락</b>으로 전원이 차단됩니다
+</div>`;
+
+function renderProps() {
+  const box = $('#props');
+  if (!sel) { box.innerHTML = '<p class="muted">부품이나 연결선을 클릭하면 이곳에 속성이 표시됩니다.</p>' + HELP; return; }
+  if (sel.kind === 'link') {
+    const l = links.find(x => x.id === sel.id); if (!l) { sel = null; return renderProps(); }
+    const nm = r => `${DEFS[byId[r.c].type].label}${byId[r.c].props.name ? ' ' + esc(byId[r.c].props.name) : ''} · ${r.p}`;
+    box.innerHTML = `<h3 style="margin:0 0 8px">${l.k === 'air' ? '공압 튜브' : '전선'}</h3>
+      <p>${nm(l.a)}<br>↔ ${nm(l.b)}</p>
+      ${l.k === 'elec' ? `<div class="field"><label>전선 색</label><div class="swatches">${WIRE_COLORS.map(c => `<span class="sw" data-lc="${c}" style="background:${c}"></span>`).join('')}</div></div>` : ''}
+      <button class="danger" id="pDel">연결 삭제 (Delete)</button>`;
+    box.querySelectorAll('[data-lc]').forEach(s => s.onclick = () => {
+      l.color = s.dataset.lc; linkEls[l.id].g.children[1].setAttribute('stroke', l.color); save();
+    });
+    $('#pDel').onclick = deleteSel;
+    return;
+  }
+  const c = byId[sel.id]; if (!c) { sel = null; return renderProps(); }
+  const d = DEFS[c.type], p = c.props;
+  let h = `<h3 style="margin:0 0 4px">${d.label}</h3><p class="muted" style="margin:0 0 8px">${d.desc}</p>`;
+  if ('name' in p) h += `<div class="field"><label>이름</label><input type="text" data-p="name" value="${esc(p.name)}" maxlength="6"></div>`;
+  if (c.type === 'speed') h += `<div class="field"><label>개도: <b id="pctv">${p.pct}</b>% (0% = 완전 차단)</label><input type="range" min="0" max="100" step="5" data-p="pct" data-num value="${p.pct}"></div>`;
+  if (c.type === 'timer') h += `<div class="field"><label>설정 시간 (초)</label><input type="number" min="0.5" max="60" step="0.5" data-p="sec" data-num value="${p.sec}"></div>`;
+  if (c.type === 'counter') h += `<div class="field"><label>설정값 (회)</label><input type="number" min="1" max="99" data-p="preset" data-num value="${p.preset}"></div><button id="cReset">카운트 0으로 초기화</button>`;
+  if (c.type === 'lamp') h += `<div class="field"><label>램프 색</label><select data-p="color">${[['red', '빨강'], ['green', '초록'], ['yellow', '노랑'], ['white', '흰색']].map(([v, t]) => `<option value="${v}" ${p.color === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
+  if (c.type === 'ls' || c.type === 'prox') {
+    const cyls = comps.filter(k => k.type === 'cyl');
+    h += `<div class="field"><label>검출할 실린더</label><select data-p="target"><option value="">(선택 안 함)</option>${cyls.map(k => `<option value="${k.id}" ${p.target === k.id ? 'selected' : ''}>실린더 ${esc(k.props.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>검출 위치</label><select data-p="end"><option value="0" ${p.end === '0' ? 'selected' : ''}>후진단 (x0)</option><option value="1" ${p.end === '1' ? 'selected' : ''}>전진단 (x1)</option></select></div>
+      <p class="muted">${c.type === 'ls' ? '실린더 로드가 해당 위치에 있으면 COM–NO가 닫히고 COM–NC가 열립니다.' : '+V를 24V, 0V를 0V에 연결해야 동작합니다. 검출 시 OUT 단자에 +24V가 출력됩니다.'}</p>`;
+  }
+  if (c.type === 'cyl') h += `<p class="muted">A 포트에 압력 + B 포트 배기 → 전진<br>B 포트에 압력 + A 포트 배기 → 후진<br>로드 위치 표시: ${esc(p.name)}0 = 후진단, ${esc(p.name)}1 = 전진단</p>`;
+  if (c.type === 'v52s') h += `<p class="muted">솔레노이드 Y 여자 시: P→A, B→배기<br>비여자(스프링 복귀) 시: P→B, A→배기</p>`;
+  if (c.type === 'v52d') h += `<p class="muted">Y1 여자 → P→A (전진 위치)<br>Y2 여자 → P→B (후진 위치)<br>신호가 꺼져도 마지막 위치를 유지합니다 (메모리 기능).</p>`;
+  if (c.type === 'relay') h += `<p class="muted">A1–A2 코일에 24V가 걸리면 두 세트의 접점이 모두 COM–NO로 전환됩니다.</p>`;
+  if (c.type === 'plc') h += `<button id="pLad" style="width:100%;background:#2563eb;color:#fff;border-color:#2563eb">래더 편집기 열기</button>
+    <p class="muted">• +24V / 0V 단자에 전원을 연결하고 RUN 상태여야 동작합니다.<br>• 입력 X 단자에 +24V가 들어오면 X 접점이 ON 됩니다.<br>• 출력 COM에 +24V를 연결하면, ON 된 Y 단자로 +24V가 출력됩니다 (릴레이 출력형).<br>• 렁 ${c.props.prog.length}개</p>`;
+  h += `<div style="margin-top:14px"><button class="danger" id="pDel">부품 삭제 (Delete)</button></div>`;
+  box.innerHTML = h;
+  box.querySelectorAll('[data-p]').forEach(inp => {
+    inp.addEventListener(inp.type === 'range' ? 'input' : 'change', () => {
+      let v = inp.value;
+      if (inp.hasAttribute('data-num')) v = clamp(+v || 0, +inp.min, +inp.max);
+      if (inp.dataset.p === 'name') v = v.trim() || p.name;
+      p[inp.dataset.p] = v;
+      if (inp.type === 'range') $('#pctv').textContent = v;
+      save();
+    });
+  });
+  const rb = $('#cReset'); if (rb) rb.onclick = () => { c.st.n = 0; };
+  const lb = $('#pLad'); if (lb) lb.onclick = () => openLadder(c.id);
+  $('#pDel').onclick = deleteSel;
+}
+
+/* =========================================================
+   래더 편집기
+   ========================================================= */
+let ladderId = null, devSig = '';
+const OPS = ['OUT', 'SET', 'RST'];
+const needK = coil => /^[TC]/i.test(coil.d) && coil.op !== 'RST';
+function openLadder(id) { ladderId = id; $('#ladder').classList.add('open'); renderLadder(); }
+function closeLadder() { ladderId = null; $('#ladder').classList.remove('open'); }
+function ctHTML(ct, ci, ii) {
+  return `<div class="ct" data-c="${ci}" data-i="${ii}"><div class="sym">${ct.t === 'NC' ? '─┤/├─' : '─┤ ├─'}</div>
+    <div class="row"><select data-f="t"><option value="NO" ${ct.t === 'NO' ? 'selected' : ''}>a</option><option value="NC" ${ct.t === 'NC' ? 'selected' : ''}>b</option></select>
+    <input data-f="d" value="${esc(ct.d)}" class="${parseDev(ct.d) ? '' : 'bad'}" spellcheck="false"></div>
+    <button class="x" data-a="delCt" title="접점 삭제">×</button></div>`;
+}
+function renderLadder() {
+  const c = byId[ladderId]; if (!c) return closeLadder();
+  $('#ldTitle').textContent = `${c.props.name} 래더 프로그램`;
+  const prog = c.props.prog;
+  $('#ldBody').innerHTML = prog.map((r, ri) => `<div class="rung" data-r="${ri}"><div class="rnum">${ri}</div><div class="rail"></div>
+    <div class="rbody">
+      ${r.cols.map((col, ci) => `<div class="col ${col.length > 1 ? 'par' : ''}">${col.map((ct, ii) => ctHTML(ct, ci, ii)).join('')}<button class="or" data-a="addOr" data-c="${ci}">+ OR</button></div>`).join('')}
+      <button class="ser" data-a="addSer">+ 접점</button><div class="grow"></div>
+      <div class="coil"><div class="sym">─(&nbsp;&nbsp;)─</div><div class="row">
+        <select data-f="op">${OPS.map(o => `<option ${r.coil.op === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
+        <input data-f="cd" value="${esc(r.coil.d)}" class="${parseDev(r.coil.d) ? '' : 'bad'}" spellcheck="false">
+        <span class="kf ${needK(r.coil) ? '' : 'hide'}">K<input data-f="k" type="number" min="1" max="9999" value="${r.coil.k || 10}"></span></div></div>
+    </div><div class="rail"></div>
+    <div class="rctl"><button data-a="up" title="위로">↑</button><button data-a="down" title="아래로">↓</button><button data-a="delR" title="렁 삭제">🗑</button></div></div>`).join('')
+    || '<p class="muted">프로그램이 비어 있습니다. 아래 “+ 렁 추가”를 누르세요.</p>';
+  devSig = '';
+  updateLadderMon();
+}
+function updateLadderMon() {
+  const c = byId[ladderId]; if (!c || c.type !== 'plc') return closeLadder();
+  const s = c.st, mon = s.mon;
+  $('#ldBody').querySelectorAll('.rung').forEach(el => {
+    const m = mon && mon[+el.dataset.r];
+    el.querySelectorAll('.ct').forEach(ct => {
+      const col = m && m.cm[+ct.dataset.c];
+      ct.classList.toggle('on', !!(col && col[+ct.dataset.i]));
+    });
+    el.querySelector('.coil').classList.toggle('on', !!(m && m.pwr));
+    el.querySelector('.rbody').classList.toggle('on', !!(m && m.pwr));
+  });
+  const stat = !s.pw ? '⚠ 전원 없음 (+24V/0V 단자 연결 필요)' : !running ? '시뮬레이션 정지됨' : s.run ? '● RUN — 실행 중' : '■ STOP';
+  const chips = (pre, arr, cls) => arr.map((v, i) => `<span class="dev ${cls} ${v ? 'on' : ''}">${pre}${i}</span>`).join('');
+  const used = new Set(c.props.prog.flatMap(r => [r.coil.d, ...r.cols.flat().map(x => x.d)]).map(d => String(d).toUpperCase()));
+  const mUsed = s.m.map((v, i) => [v, i]).filter(([v, i]) => used.has('M' + i));
+  const html = `<div><b>입력 X</b><br>${chips('X', s.x, '')}</div><div style="margin-top:6px"><b>출력 Y</b><br>${chips('Y', s.y, 'devY')}</div>
+    ${mUsed.length ? `<div style="margin-top:6px"><b>내부 릴레이 M</b><br>${mUsed.map(([v, i]) => `<span class="dev ${v ? 'on' : ''}">M${i}</span>`).join('')}</div>` : ''}
+    ${Object.keys(s.tm).length ? `<div style="margin-top:6px"><b>타이머</b><br>${Object.entries(s.tm).map(([n, t]) => `<span class="dev ${t.done ? 'on' : ''}">T${n} ${(t.acc / 10).toFixed(1)}/${(t.k / 10).toFixed(1)}s</span>`).join('')}</div>` : ''}
+    ${Object.keys(s.cn).length ? `<div style="margin-top:6px"><b>카운터</b><br>${Object.entries(s.cn).map(([n, q]) => `<span class="dev ${q.done ? 'on' : ''}">C${n} ${q.n}/${q.k}</span>`).join('')}</div>` : ''}`;
+  const sig = stat + html + c.props.run;
+  if (sig === devSig) return;
+  devSig = sig;
+  $('#ldStat').textContent = stat;
+  $('#ldDev').innerHTML = html;
+  const rb = $('#ldRun'); rb.textContent = c.props.run ? 'RUN → STOP' : 'STOP → RUN'; rb.className = c.props.run ? 'on' : 'off';
+}
+$('#ldClose').onclick = closeLadder;
+$('#ldRun').onclick = () => { const c = byId[ladderId]; if (c) { c.props.run = !c.props.run; log(`${c.props.name} ${c.props.run ? 'RUN' : 'STOP'}`); save(); } };
+$('#ldAdd').onclick = () => { const c = byId[ladderId]; if (!c) return; c.props.prog.push({cols: [[{t: 'NO', d: 'X0'}]], coil: {op: 'OUT', d: 'Y0', k: 10}}); renderLadder(); save(); $('#ldBody').scrollTop = 1e6; };
+$('#ldClear').onclick = () => { const c = byId[ladderId]; if (c && confirm('래더 프로그램을 모두 지울까요?')) { c.props.prog = []; renderLadder(); save(); } };
+$('#ldBody').addEventListener('change', e => {
+  const f = e.target.dataset.f, c = byId[ladderId]; if (!f || !c) return;
+  const rEl = e.target.closest('.rung'), r = c.props.prog[+rEl.dataset.r], ctEl = e.target.closest('.ct'), v = e.target.value;
+  if (ctEl) {
+    const o = r.cols[+ctEl.dataset.c][+ctEl.dataset.i];
+    if (f === 't') { o.t = v; ctEl.querySelector('.sym').textContent = v === 'NC' ? '─┤/├─' : '─┤ ├─'; }
+    if (f === 'd') { o.d = v.trim().toUpperCase(); e.target.value = o.d; e.target.classList.toggle('bad', !parseDev(o.d)); }
+  } else {
+    if (f === 'op') r.coil.op = v;
+    if (f === 'cd') { r.coil.d = v.trim().toUpperCase(); e.target.value = r.coil.d; e.target.classList.toggle('bad', !parseDev(r.coil.d)); }
+    if (f === 'k') r.coil.k = clamp(Math.round(+v) || 1, 1, 9999);
+    rEl.querySelector('.kf').classList.toggle('hide', !needK(r.coil));
+  }
+  save();
+});
+$('#ldBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'), c = byId[ladderId]; if (!b || !c) return;
+  const prog = c.props.prog, ri = +b.closest('.rung').dataset.r, r = prog[ri];
+  switch (b.dataset.a) {
+    case 'addOr': r.cols[+b.dataset.c].push({t: 'NO', d: 'X0'}); break;
+    case 'addSer': r.cols.push([{t: 'NO', d: 'X0'}]); break;
+    case 'delCt': { const ct = b.closest('.ct'), ci = +ct.dataset.c; r.cols[ci].splice(+ct.dataset.i, 1); if (!r.cols[ci].length) r.cols.splice(ci, 1); break; }
+    case 'up': if (ri > 0) [prog[ri - 1], prog[ri]] = [prog[ri], prog[ri - 1]]; break;
+    case 'down': if (ri < prog.length - 1) [prog[ri + 1], prog[ri]] = [prog[ri], prog[ri + 1]]; break;
+    case 'delR': prog.splice(ri, 1); break;
+  }
+  renderLadder(); save();
+});
+
+/* =========================================================
+   실습 과제
+   ========================================================= */
+const BASE = [['su', 'service', 40, 230], ['di', 'dist', 40, 430], ['cy', 'cyl', 330, 60, {name: 'A'}], ['pw', 'power', 760, 40]];
+const AIR_S = [['su.out', 'di.p0'], ['di.p1', 'v.P'], ['v.A', 'cy.A'], ['v.B', 'cy.B']];
+const LS2 = [['l0', 'ls', 470, -100, {target: 'cy', end: '0'}], ['l1', 'ls', 610, -100, {target: 'cy', end: '1'}]];
+const EXS = [
+  {
+    t: '1. 직접 제어 (편측 솔레노이드)',
+    goal: 'PB1을 누르고 있는 동안 실린더 A가 전진하고, 손을 떼면 후진하도록 구성하세요.',
+    steps: ['서비스 유닛 OUT → 분배기 → 밸브 P', '밸브 A → 실린더 A, 밸브 B → 실린더 B', '+24V → PB1 a접점 → 솔레노이드 Y → 0V'],
+    comps: [...BASE, ['v', 'v52s', 360, 230], ['pb', 'pb', 920, 40]],
+    links: [...AIR_S, ['pw.p0', 'pb.b1no1'], ['pb.b1no2', 'v.ya'], ['v.yb', 'pw.n0']]
+  },
+  {
+    t: '2. 자기유지 회로 (릴레이)',
+    goal: 'PB1(시작)을 한 번 누르면 실린더가 전진 상태를 유지하고, PB2(정지)를 누르면 후진하도록 구성하세요. 동작 중에는 램프가 켜집니다.',
+    steps: ['+24V → PB2 b접점 → PB1 a접점 → K1 코일(A1) , A2 → 0V', 'PB2 b접점 출구 → K1 COM1, K1 NO1 → K1 A1 (자기유지)', '+24V → K1 COM2 → NO2 → 솔레노이드 Y 및 램프 → 0V'],
+    comps: [...BASE, ['v', 'v52s', 360, 230], ['pb', 'pb', 920, 40], ['k1', 'relay', 760, 240, {name: 'K1'}], ['lp', 'lamp', 960, 240, {color: 'green'}]],
+    links: [...AIR_S, ['pw.p0', 'pb.b2nc1'], ['pb.b2nc2', 'pb.b1no1'], ['pb.b1no2', 'k1.a1'], ['k1.a2', 'pw.n0'],
+      ['pb.b2nc2', 'k1.c1'], ['k1.no1', 'k1.a1'], ['pw.p1', 'k1.c2'], ['k1.no2', 'v.ya'], ['v.yb', 'pw.n1'], ['k1.no2', 'lp.l1'], ['lp.l2', 'pw.n2']]
+  },
+  {
+    t: '3. 양측 솔레노이드 (메모리 밸브)',
+    goal: 'PB1을 잠깐 누르면 전진, PB2를 잠깐 누르면 후진하도록 구성하세요. 버튼에서 손을 떼도 위치가 유지되는 것을 확인하세요.',
+    steps: ['공압 배관은 과제 1과 동일 (밸브만 양측형)', '+24V → PB1 a접점 → Y1 → 0V', '+24V → PB2 a접점 → Y2 → 0V'],
+    comps: [...BASE, ['v', 'v52d', 360, 230], ['pb', 'pb', 920, 40]],
+    links: [...AIR_S, ['pw.p0', 'pb.b1no1'], ['pb.b1no2', 'v.y1a'], ['v.y1b', 'pw.n0'], ['pw.p1', 'pb.b2no1'], ['pb.b2no2', 'v.y2a'], ['v.y2b', 'pw.n1']]
+  },
+  {
+    t: '4. 리미트 스위치 1사이클 왕복 + 속도 제어',
+    goal: '실린더가 후진단(A0)에 있을 때 PB1을 누르면 전진하고, 전진단(A1)에 닿으면 자동으로 후진하도록 구성하세요. 스피드 컨트롤러로 후진 속도를 조절해 보세요.',
+    steps: ['밸브 B → 스피드 컨트롤러 → 실린더 B', '+24V → PB1 a접점 → LS A0 (COM→NO) → Y1 → 0V', '+24V → LS A1 (COM→NO) → Y2 → 0V'],
+    comps: [...BASE, ['v', 'v52d', 360, 230], ['pb', 'pb', 920, 40], ['sc', 'speed', 600, 250, {pct: 30}], ...LS2],
+    links: [['su.out', 'di.p0'], ['di.p1', 'v.P'], ['v.A', 'cy.A'], ['v.B', 'sc.in'], ['sc.out', 'cy.B'],
+      ['pw.p0', 'pb.b1no1'], ['pb.b1no2', 'l0.com'], ['l0.no', 'v.y1a'], ['v.y1b', 'pw.n0'], ['pw.p1', 'l1.com'], ['l1.no', 'v.y2a'], ['v.y2b', 'pw.n1']]
+  },
+  {
+    t: '5. 타이머 지연 후진',
+    goal: 'PB1을 누르면 전진하고, 전진단(A1)에서 2초 동안 머문 뒤 자동으로 후진하도록 구성하세요.',
+    steps: ['+24V → PB1 a접점 → LS A0 → Y1 → 0V', '+24V → LS A1 → 타이머 T1 코일 → 0V', '+24V → T1 COM → NO → Y2 → 0V'],
+    comps: [...BASE, ['v', 'v52d', 360, 230], ['pb', 'pb', 920, 40], ['t1', 'timer', 760, 240, {name: 'T1', sec: 2}], ...LS2],
+    links: [...AIR_S, ['pw.p0', 'pb.b1no1'], ['pb.b1no2', 'l0.com'], ['l0.no', 'v.y1a'], ['v.y1b', 'pw.n0'],
+      ['pw.p1', 'l1.com'], ['l1.no', 't1.a1'], ['t1.a2', 'pw.n1'], ['pw.p2', 't1.com'], ['t1.no', 'v.y2a'], ['v.y2b', 'pw.n2']]
+  },
+  {
+    t: '6. 연속 왕복 + 동작 표시등',
+    goal: '유지형 스위치를 ON 하는 동안 실린더가 계속 왕복하고, OFF 하면 후진단에서 멈추도록 구성하세요. 스위치 ON 중에는 램프가 켜집니다.',
+    steps: ['+24V → SW COM → NO → LS A0 → Y1 → 0V', '+24V → LS A1 → Y2 → 0V', 'SW NO → 램프 → 0V'],
+    comps: [...BASE, ['v', 'v52d', 360, 230], ['sw', 'tog', 920, 40], ['lp', 'lamp', 760, 240, {color: 'yellow'}], ...LS2],
+    links: [...AIR_S, ['pw.p0', 'sw.com'], ['sw.no', 'l0.com'], ['l0.no', 'v.y1a'], ['v.y1b', 'pw.n0'],
+      ['pw.p1', 'l1.com'], ['l1.no', 'v.y2a'], ['v.y2b', 'pw.n1'], ['sw.no', 'lp.l1'], ['lp.l2', 'pw.n2']]
+  },
+  {
+    t: '7. 카운터로 3회 왕복 후 정지',
+    goal: '스위치를 ON 하면 실린더가 3회 왕복한 뒤 자동으로 멈추고 부저가 울리도록 구성하세요. PB1을 누르면 카운터가 리셋됩니다.',
+    steps: ['+24V → SW COM → NO → C1 COM → NC → LS A0 → Y1 → 0V', '+24V → LS A1 → Y2 → 0V,  LS A1 NO → C1 CNT → 0V (전진 횟수 계수)',
+      'C1 NO → 릴레이 K1 코일 → 0V,  +24V → K1 COM1 → NO1 → 부저 → 0V', '+24V → PB1 a접점 → C1 RST → 0V (리셋)'],
+    comps: [...BASE, ['v', 'v52d', 360, 230], ['sw', 'tog', 920, 40], ['pb', 'pb', 1050, 40], ['c1', 'counter', 760, 240, {name: 'C1', preset: 3}],
+      ['k1', 'relay', 970, 240, {name: 'K1'}], ['lp', 'lamp', 760, 440, {color: 'red'}], ...LS2],
+    links: [...AIR_S, ['pw.p0', 'sw.com'], ['sw.no', 'c1.com'], ['c1.nc', 'l0.com'], ['l0.no', 'v.y1a'], ['v.y1b', 'pw.n0'],
+      ['pw.p1', 'l1.com'], ['l1.no', 'v.y2a'], ['v.y2b', 'pw.n1'], ['l1.no', 'c1.ca'], ['c1.cb', 'pw.n1'],
+      ['c1.no', 'k1.a1'], ['k1.a2', 'pw.n3'], ['pw.p3', 'k1.c1'], ['k1.no1', 'lp.z1'], ['lp.z2', 'pw.n3'],
+      ['pw.p2', 'pb.b1no1'], ['pb.b1no2', 'c1.ra'], ['c1.rb', 'pw.n2']]
+  },
+  {
+    t: '8. PLC 래더 – 연속 왕복 제어',
+    goal: 'PLC로 제어합니다. PB1(시작)을 누르면 실린더가 연속 왕복하고, 전진단에서 1초 머문 뒤 후진합니다. PB2(정지)를 누르면 후진단에서 멈춥니다. 결선 후 “래더 편집”에서 프로그램을 작성하세요.',
+    steps: ['전원 +24V → PLC +24V, 0V → PLC 0V, +24V → PLC 출력 COM',
+      '입력: PB1 → X0, PB2 → X1, LS A0 → X2, LS A1 → X3 (각 스위치 공통단은 +24V)',
+      '출력: Y0 → 솔레노이드 Y1(전진), Y1 → 솔레노이드 Y2(후진), 솔레노이드 반대쪽 → 0V',
+      '렁0: [X0 OR M0] AND [X1 b접점] → OUT M0 (운전 자기유지)',
+      '렁1: [M0] AND [X2] → OUT Y0 (후진단이면 전진)',
+      '렁2: [X3] → OUT T0 K10 (전진단 1초 대기)',
+      '렁3: [T0] → OUT Y1 (후진)'],
+    comps: [...BASE, ['v', 'v52d', 360, 230], ['pb', 'pb', 920, 40], ['plc', 'plc', 760, 240, {prog: []}], ...LS2],
+    sol: {plc: {prog: [
+      {cols: [[{t: 'NO', d: 'X0'}, {t: 'NO', d: 'M0'}], [{t: 'NC', d: 'X1'}]], coil: {op: 'OUT', d: 'M0', k: 10}},
+      {cols: [[{t: 'NO', d: 'M0'}], [{t: 'NO', d: 'X2'}]], coil: {op: 'OUT', d: 'Y0', k: 10}},
+      {cols: [[{t: 'NO', d: 'X3'}]], coil: {op: 'OUT', d: 'T0', k: 10}},
+      {cols: [[{t: 'NO', d: 'T0'}]], coil: {op: 'OUT', d: 'Y1', k: 10}}]}},
+    links: [...AIR_S, ['pw.p0', 'plc.pv'], ['pw.n0', 'plc.pg'], ['pw.p3', 'plc.com'],
+      ['pw.p1', 'pb.b1no1'], ['pb.b1no1', 'pb.b2no1'], ['pb.b1no2', 'plc.x0'], ['pb.b2no2', 'plc.x1'],
+      ['pw.p2', 'l0.com'], ['l0.com', 'l1.com'], ['l0.no', 'plc.x2'], ['l1.no', 'plc.x3'],
+      ['plc.y0', 'v.y1a'], ['v.y1b', 'pw.n1'], ['plc.y1', 'v.y2a'], ['v.y2b', 'pw.n2']]
+  }
+];
+
+function loadExercise(i, withLinks) {
+  if (comps.length && !confirm('현재 작업대의 내용이 지워집니다. 계속할까요?')) return;
+  const ex = EXS[i];
+  comps = []; links = []; nextId = 1; sel = null; reindex();
+  closeLadder();
+  for (const [id, type, x, y, props] of ex.comps) {
+    const pr = JSON.parse(JSON.stringify({...(props || {}), ...((withLinks && ex.sol && ex.sol[id]) || {})}));
+    addComp(type, x, y, pr, id); reindex();
+  }
+  nextId = 100;
+  if (withLinks) for (const [a, b] of ex.links) {
+    const [ac, ap] = a.split('.'), [bc, bp] = b.split('.');
+    tryLink({c: ac, p: ap}, {c: bc, p: bp}, (a.startsWith('pw.n') || b.startsWith('pw.n')) ? '#111827' : (a.startsWith('pw.p') || b.startsWith('pw.p')) ? '#dc2626' : '#2563eb');
+  }
+  running = true; updateRunBtn();
+  renderAll(); fitView(); save();
+  log(`과제 불러오기: ${ex.t}${withLinks ? ' (정답 회로)' : ' (부품만)'}`);
+  if (!withLinks) toast('부품이 배치되었습니다. 튜브와 전선을 직접 연결해 보세요!');
+}
+
+$('#ex').innerHTML = '<p class="muted" style="margin-top:0">각 과제의 <b>부품만 배치</b>로 직접 결선을 연습하고, 막히면 <b>정답 회로</b>로 확인하세요.</p>' +
+  EXS.map((ex, i) => `<div class="ex"><h4>${ex.t}</h4><p>${ex.goal}</p><details><summary class="muted">결선 힌트 보기</summary><ol>${ex.steps.map(s => `<li>${s}</li>`).join('')}</ol></details>
+  <div class="btns"><button class="pri" data-ex="${i}" data-w="0">부품만 배치</button><button data-ex="${i}" data-w="1">정답 회로</button></div></div>`).join('');
+$('#ex').addEventListener('click', e => {
+  const b = e.target.closest('[data-ex]'); if (b) loadExercise(+b.dataset.ex, b.dataset.w === '1');
+});
+
+/* =========================================================
+   상단 도구 · 탭 · 로그 · 저장
+   ========================================================= */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('cur', x === b));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('cur', p.id === b.dataset.tab));
+});
+function showTab(id) { document.querySelector(`.tabs [data-tab="${id}"]`).click(); }
+
+$('#swatches').innerHTML = WIRE_COLORS.map(c => `<span class="sw ${c === wireColor ? 'cur' : ''}" data-c="${c}" style="background:${c}" title="새 전선 색"></span>`).join('');
+$('#swatches').onclick = e => {
+  const s = e.target.closest('[data-c]'); if (!s) return;
+  wireColor = s.dataset.c;
+  $('#swatches').querySelectorAll('.sw').forEach(x => x.classList.toggle('cur', x === s));
+};
+
+function updateRunBtn() {
+  const b = $('#runBtn');
+  b.textContent = running ? '■ 정지' : '▶ 시작';
+  b.className = running ? 'on' : 'off';
+}
+$('#runBtn').onclick = () => { running = !running; updateRunBtn(); log(running ? '시뮬레이션 시작' : '시뮬레이션 정지'); };
+$('#delSel').onclick = deleteSel;
+$('#delLinks').onclick = () => { if (links.length && confirm('연결된 모든 튜브와 전선을 제거할까요?')) { links = []; sel = null; renderAll(); save(); log('모든 연결 해제'); } };
+$('#clearAll').onclick = () => { if (comps.length && confirm('모든 작업을 지우고 새로 시작할까요?')) { comps = []; links = []; sel = null; renderAll(); save(); log('새로 시작'); } };
+$('#fitBtn').onclick = fitView;
+$('#saveBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify(serialize(), null, 1)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '공압회로.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#loadBtn').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { deserialize(JSON.parse(await f.text())); renderAll(); fitView(); save(); log('파일 열기: ' + f.name); }
+  catch (err) { toast('파일을 읽을 수 없습니다.'); }
+  e.target.value = '';
+};
+
+function fitView() {
+  const r = svg.getBoundingClientRect();
+  if (!comps.length) { view = {x: 40, y: 40, k: 1}; applyView(); return; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const c of comps) { const d = DEFS[c.type]; x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x + d.w); y1 = Math.max(y1, c.y + d.h + 40); }
+  const k = clamp(Math.min((r.width - 60) / (x1 - x0), (r.height - 60) / (y1 - y0)), 0.3, 1.3);
+  view = {k, x: (r.width - (x1 - x0) * k) / 2 - x0 * k, y: (r.height - (y1 - y0) * k) / 2 - y0 * k};
+  applyView();
+}
+
+let toastT;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
+function log(m, warn) {
+  const d = new Date(), ts = d.toTimeString().slice(0, 8);
+  const el = document.createElement('div'); if (warn) el.className = 'w';
+  el.innerHTML = `<span class="t">${ts}</span>${esc(m)}`;
+  $('#log').prepend(el);
+}
+
+const KEY = 'pneu-sim-v1';
+function serialize() { return {v: 1, comps: comps.map(c => ({id: c.id, type: c.type, x: c.x, y: c.y, props: c.props, st: c.type === 'cyl' || c.type === 'v52d' ? {pos: c.st.pos} : undefined})), links, nextId}; }
+function deserialize(o) {
+  comps = []; links = []; sel = null;
+  for (const c of o.comps || []) if (DEFS[c.type]) {
+    const d = DEFS[c.type];
+    comps.push({id: c.id, type: c.type, x: c.x, y: c.y, props: {...d.init(), ...c.props}, st: {...(d.st ? d.st() : {}), ...(c.st || {})}});
+  }
+  reindex();
+  links = (o.links || []).filter(l => portDef(l.a) && portDef(l.b));
+  nextId = Math.max(o.nextId || 1, 100);
+}
+let saveT;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(serialize())); } catch (e) {} }, 300); }
+
+/* =========================================================
+   시작
+   ========================================================= */
+(function init() {
+  let loaded = false;
+  try { const s = localStorage.getItem(KEY); if (s) { deserialize(JSON.parse(s)); loaded = comps.length > 0; } } catch (e) {}
+  renderAll(); applyView(); updateRunBtn();
+  if (loaded) fitView(); else showTab('ex');
+  log('시뮬레이터 준비 완료');
+  requestAnimationFrame(t => { last = t; loop(t); });
+})();
+</script>
+</body>
+</html>
