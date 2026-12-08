@@ -458,7 +458,38 @@ function bindInput() {
   scene.add(tempLine);
   const el = renderer.domElement;
   el.addEventListener('contextmenu', e => e.preventDefault());
+  /* 터치: 두 손가락 = 확대·축소(벌리기) + 회전(좌우)·기울기(상하) */
+  const tp = new Map();
+  const two = () => { const [a, b] = [...tp.values()]; return {d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2}; };
   el.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') {
+      tp.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      if (tp.size === 2) {
+        if (drag && drag.mode === 'move') for (const o of drag.orig) { o.c.x = o.x; o.c.y = o.y; placeComp(o.c); relinkComp(o.c.id); }
+        if (drag && drag.mode === 'link') endLinking();
+        const t = two(); drag = {mode: 'pinch', d0: t.d, r0: cam.r, mx: t.mx, my: t.my, th: cam.th, ph: cam.ph};
+        return;
+      }
+      if (tp.size > 2) return;
+    }
+  }, true);
+  el.addEventListener('pointermove', e => {
+    if (!tp.has(e.pointerId)) return;
+    tp.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (drag && drag.mode === 'pinch' && tp.size === 2) {
+      const t = two();
+      cam.r = clamp(drag.r0 * drag.d0 / Math.max(20, t.d), 150, 9000);
+      cam.th = drag.th - (t.mx - drag.mx) * 0.006;
+      cam.ph = clamp(drag.ph - (t.my - drag.my) * 0.005, 0.015, 1.45);
+      updateCam();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  const tEnd = e => { if (!tp.delete(e.pointerId)) return; if (drag && drag.mode === 'pinch') { drag = tp.size ? {mode: 'none'} : null; e.stopImmediatePropagation(); } };
+  el.addEventListener('pointerup', tEnd, true);
+  el.addEventListener('pointercancel', tEnd, true);
+  el.addEventListener('pointerdown', e => {
+    if (drag && (drag.mode === 'pinch' || drag.mode === 'none')) return;
     el.setPointerCapture(e.pointerId);
     if (e.button === 2) { drag = {mode: 'orbit', sx: e.clientX, sy: e.clientY, th: cam.th, ph: cam.ph}; return; }
     if (e.button === 1) { drag = {mode: 'pan', start: planePoint(e)}; return; }

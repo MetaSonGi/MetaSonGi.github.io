@@ -870,6 +870,25 @@ function initHeader() {
 }
 
 /* =========================================================
+   데모 바로 실행 — 처음 방문하면 컨베이어 데모가 돌아가고, ?demo=tank 처럼 골라 열 수 있습니다
+   ========================================================= */
+const DEMOS = {conveyor: '컨베이어', tank: '수위', warehouse: '자동 창고', ladder: '연속 왕복'};
+function startDemo(key) {
+  const i = EXS.findIndex(e => e.t.includes(DEMOS[key]));
+  if (i < 0) return;
+  loadExercise(i, true);
+  const plc = comps.find(c => c.type === 'plc');
+  const main = comps.find(c => ['conv', 'tank', 'wh'].includes(c.type));
+  if (main && matchMedia('(max-width: 760px)').matches) {
+    const f = footprint(main), asp = camera.aspect, span = Math.max(f.x1 - f.x0, (f.y1 - f.y0) * asp);
+    cam.tx = (f.x0 + f.x1) / 2; cam.tz = (f.y0 + f.y1) / 2 + 30;
+    cam.r = clamp(span / asp / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.3, 300, 9000); updateCam();
+  }
+  if (key === 'conveyor' && plc) { plc.st.force = {X0: true}; setTimeout(() => { plc.st.force = {}; }, 400); }
+  toast(matchMedia('(max-width: 760px)').matches ? '데모 실행 중 · 한 손가락 이동, 두 손가락 확대·회전' : '데모 실행 중 · 오른쪽 실습 과제에서 다른 공정을 골라 보세요');
+}
+
+/* =========================================================
    시작
    ========================================================= */
 window.addEventListener('DOMContentLoaded', () => {
@@ -883,6 +902,9 @@ window.addEventListener('DOMContentLoaded', () => {
   try { const s = localStorage.getItem(KEY); if (s) { deserialize(JSON.parse(s)); loaded = comps.length > 0; } } catch (e) {}
   rebuildAll(); updateRunBtn(); renderProps();
   if (loaded) fitView(); else { updateCam(); document.querySelector('.tabs [data-tab="ex"]').click(); }
+  let demo = '';
+  try { demo = new URLSearchParams(location.search).get('demo') || ''; } catch (e) {}
+  if (DEMOS[demo] || !loaded) startDemo(DEMOS[demo] ? demo : 'conveyor');
   log('시뮬레이터 준비 완료');
   requestAnimationFrame(t => { lastT = t; frame(t); });
 });

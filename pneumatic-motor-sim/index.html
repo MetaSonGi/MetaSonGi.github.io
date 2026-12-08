@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D 전기공압 · 모터 실습 시뮬레이터</title>
+<meta name="description" content="설치 없이 웹에서 PLC 래더를 짜고 3D 공장(컨베이어 분류·수위 탱크·자동 창고)을 움직여 보는 실습 시뮬레이터. 14개 과제 자동 채점.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PLC 래더 · 전기공압 3D 실습 시뮬레이터">
+<meta property="og:description" content="설치 없이 웹에서 래더를 짜고 3D 공장을 움직여 보세요. 컨베이어 분류 · 수위 제어 · 자동 창고 · 자동 채점 14문제">
+<meta property="og:image" content="https://metasongi.github.io/pneumatic-motor-sim/og.jpg">
+<meta property="og:url" content="https://metasongi.github.io/pneumatic-motor-sim/">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root{--bg:#e9edf2;--panel:#fff;--line:#d3d9e1;--ink:#1f2937;--muted:#6b7280;--accent:#2563eb;--bad:#dc2626}
 *{box-sizing:border-box}
@@ -168,6 +175,29 @@ input.bad{border-color:#dc2626;background:#fee2e2}
 #ilBox.open{display:flex}
 .ilWin{background:#fff;border-radius:12px;width:min(520px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 #ilText{margin:12px 14px 0;height:min(420px,60vh);font:13px/1.5 Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+/* 모바일 */
+@media (max-width: 760px){
+  body{overflow:hidden}
+  header{flex-wrap:nowrap;overflow-x:auto;padding:6px 8px;gap:6px;scrollbar-width:none}
+  header::-webkit-scrollbar{display:none}
+  header h1{font-size:14px}
+  main{flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  #stage{flex:none;height:58vh;min-height:300px}
+  #side{order:2;width:auto;flex:none;border-left:0;border-top:1px solid var(--line);min-height:60vh}
+  #side .pane{overflow:visible}
+  #palette{order:3;width:auto;border-right:0;border-top:1px solid var(--line);overflow:visible;display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+  #palette h3{grid-column:1/-1}
+  #minimap{display:none!important}
+  #status{font-size:11px;left:6px;bottom:6px}
+  #ladder{position:fixed;inset:0;height:auto!important;z-index:40}
+  .ldmain{flex-direction:column}
+  #ldSide{width:auto!important;max-height:34vh;border-left:0;border-top:1px solid var(--line)}
+  .ldfoot{overflow-x:auto;flex-wrap:nowrap}.ldfoot .muted{display:none}
+  .ldhead{padding-right:6px}
+  button{padding:7px 11px}
+  .swatches{flex-wrap:nowrap}.hl,header label{white-space:nowrap}
+  #ldBody{overflow:auto}.rung{min-width:660px}
+}
 </style>
 </head>
 <body>
