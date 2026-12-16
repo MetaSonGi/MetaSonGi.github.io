@@ -240,7 +240,7 @@ function wires(seg, pts, pe) {
 }
 const appl = (x, k, label, icon) => `<g class="clk" data-act="plug" data-k="${k}"><rect id="ap_${k}" x="${x}" y="402" width="68" height="54" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/>
   <text x="${x + 34}" y="426" text-anchor="middle" font-size="18">${icon}</text><text x="${x + 34}" y="447" text-anchor="middle" font-size="11" font-weight="700" fill="#1f2d3d">${label}</text>
-  <path id="cord_${k}" d="M${x + 34} 402 Q${x + 34} 370 840 352" fill="none" stroke="#334155" stroke-width="2.5" opacity="0"/></g>`;
+  <path id="cord_${k}" d="M${x + 34} 402 Q${x + 34} 370 840 352" fill="none" stroke="#334155" stroke-width="2.5" opacity="0" pointer-events="none"/></g>`;
 function buildIn() {
   $('#in').innerHTML = `<rect width="1200" height="520" fill="#eef3f8"/>
   ${line('svcIn', 'M0 70 H40')}
