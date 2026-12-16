@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>전기는 어떻게 오나 · 발전소에서 콘센트까지 시뮬레이터</title>
+<title>전기는 어떻게 오나 · 발전소에서 콘센트까지 · 직접 배선 시뮬레이터</title>
 <meta name="description" content="발전소 → 송전 철탑 → 변전소 → 전주 → 우리 집 분전반 → 콘센트까지, 전기가 오는 길을 켜 보고 고장 내 보며 배우는 웹 시뮬레이터">
 <style>
 :root{--bg:#e8eef5;--panel:#fff;--line:#d3dbe5;--ink:#162231;--mute:#5f6e80;--live:#f5b400;--L:#8b5a2b;--N:#2563eb;--PE:#16a34a;--bad:#dc2626;--ok:#16a34a;--acc:#0f766e}
@@ -72,6 +72,18 @@ svg.scene.cur{display:block}
 .hl{animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{0%,100%{filter:drop-shadow(0 0 0 #14b8a6)}50%{filter:drop-shadow(0 0 7px #14b8a6)}}
 @media (prefers-reduced-motion:reduce){.flow,.spin,.steam.on,.hl{animation:none!important}.flow.live{stroke-dasharray:none;opacity:.6}}
+.term{cursor:crosshair}.term:hover circle:nth-child(2){stroke:#0ea5e9;stroke-width:3}
+.tlbl{font-size:11px;font-weight:800;fill:#1f2937;paint-order:stroke;stroke:#fff;stroke-width:3px}
+.wire3{cursor:pointer}
+.hotLine{stroke:#ef4444;stroke-width:3;stroke-dasharray:4 10;opacity:.9;animation:dash .8s linear infinite}
+.fanRun{animation:spin .5s linear infinite}
+.pendRing{animation:pulse 1s ease-in-out infinite}
+.wlist{display:flex;flex-direction:column;gap:4px}.wlist button{text-align:left}.wlist button.cur{border-color:#0f766e;background:#f0fdfa;font-weight:700}
+.wcolors{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.wcol{display:flex;align-items:center;gap:6px;text-align:left;font-size:12px;padding:5px 7px}.wcol small{color:var(--mute);margin-left:auto;font-size:10.5px}
+.wcol i{width:22px;height:8px;border-radius:4px;flex:none}.wcol.cur{border-color:#0f766e;box-shadow:0 0 0 2px #99f6e4}
+.chkl{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:13px;min-height:30px}
+@media (prefers-reduced-motion:reduce){.hotLine,.fanRun{animation:none!important}}
 /* 레슨 */
 #lsnDock{display:none;border-top:2px solid #142235;background:#f7fafc;padding:8px 10px 10px}
 #stage.lsn #lsnDock{display:block}
@@ -114,6 +126,7 @@ svg.scene.cur{display:block}
   <div class="tabs" role="tablist">
     <button data-scene="out" class="cur">🏭 발전소 → 우리 집</button>
     <button data-scene="in">🏠 실내 배선</button>
+    <button data-scene="wire">🔧 직접 배선</button>
   </div>
   <button id="lessonBtn">🎓 레슨</button>
 </header>
@@ -122,6 +135,7 @@ svg.scene.cur{display:block}
     <div id="svgWrap">
       <svg id="out" class="scene cur" viewBox="0 0 1200 520" aria-label="발전소에서 집까지 송배전 그림"></svg>
       <svg id="in" class="scene" viewBox="0 0 1200 520" aria-label="실내 분전반과 배선 그림"></svg>
+      <svg id="wire" class="scene" viewBox="0 0 1200 680" aria-label="직접 배선 실습판" style="touch-action:none;background:#ece6da"></svg>
       <div id="toast"></div>
     </div>
     <div id="coach"></div>
@@ -165,10 +179,25 @@ svg.scene.cur{display:block}
       <div class="row"><button id="bFix" class="fix">🔧 누전 수리</button></div>
       <div class="card">계량기 <b id="kwh" class="big">0.000</b> kWh<br><span class="sub" style="color:var(--mute)">사용 전력 <b id="totW">0</b>W (시간 600배속)</span></div>
     </div>
+    <div id="sideWire" hidden>
+      <h2>🔧 직접 배선 실습</h2>
+      <div class="wlist" id="wList"></div>
+      <div class="card"><b>목표</b><br><span id="wGoal"></span><details><summary class="sub" style="color:var(--mute);cursor:pointer">결선 힌트</summary><ol id="wHint" style="margin:6px 0;padding-left:18px"></ol></details></div>
+      <div id="wStat" class="sub" style="color:var(--mute);margin:6px 0"></div>
+      <h3>전선 색 (새로 그릴 선)</h3>
+      <div class="wcolors" id="wColors"></div>
+      <div class="row"><button id="wCheck" style="background:#0f766e;color:#fff;border-color:#0f766e;font-weight:700">✔ 검사하기</button><button id="wSol">정답 보기</button></div>
+      <div class="row"><button id="wDel">선택한 선 삭제</button><button id="wClear">모두 지우기</button></div>
+      <label class="chkl"><input type="checkbox" id="wVolt" checked> 검전 표시 (전기 살아 있는 선)</label>
+      <label class="chkl"><input type="checkbox" id="wPlug" checked> 콘센트에 선풍기 꽂기</label>
+      <div id="wResult" class="card" style="min-height:40px"></div>
+      <div class="sub" style="color:var(--mute);line-height:1.6">· 나사 단자에서 다른 단자로 <b>끌어서</b> 연결 (또는 단자 → 단자 차례로 클릭)<br>· 선 클릭 후 Delete, 또는 선 더블클릭으로 삭제<br>· 스위치·차단기는 눌러서 켜고 끄기</div>
+    </div>
     <h3>기록</h3>
     <div id="log"></div>
   </aside>
 </main>
+<script src="wiring.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
@@ -377,7 +406,7 @@ $('#segV').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) retu
 function setScene(s) {
   S.scene = s; $$('.tabs button').forEach(b => b.classList.toggle('cur', b.dataset.scene === s));
   $$('svg.scene').forEach(v => v.classList.toggle('cur', v.id === s));
-  $('#sideOut').hidden = s !== 'out'; $('#sideIn').hidden = s !== 'in';
+  $('#sideOut').hidden = s !== 'out'; $('#sideIn').hidden = s !== 'in'; $('#sideWire').hidden = s !== 'wire';
 }
 $$('.tabs button').forEach(b => b.onclick = () => setScene(b.dataset.scene));
 
@@ -464,7 +493,7 @@ $('#lsnClose').onclick = () => $('#lessonBtn').click();
 $('#lsnCards').onclick = e => { const b = e.target.closest('[data-ls]'); if (b) start(+b.dataset.ls); };
 
 /* ---------- 시작 ---------- */
-buildOut(); buildIn(); dock();
+buildOut(); buildIn(); dock(); wiringInit();
 let last = performance.now();
 setInterval(() => { const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now; tick(dt); lessonTick(dt); }, 100);
 $('#lessonBtn').click(); tick(0);
