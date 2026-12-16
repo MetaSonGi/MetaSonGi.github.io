@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전기는 어떻게 오나 · 발전소에서 콘센트까지 시뮬레이터</title>
+<meta name="description" content="발전소 → 송전 철탑 → 변전소 → 전주 → 우리 집 분전반 → 콘센트까지, 전기가 오는 길을 켜 보고 고장 내 보며 배우는 웹 시뮬레이터">
+<style>
+:root{--bg:#e8eef5;--panel:#fff;--line:#d3dbe5;--ink:#162231;--mute:#5f6e80;--live:#f5b400;--L:#8b5a2b;--N:#2563eb;--PE:#16a34a;--bad:#dc2626;--ok:#16a34a;--acc:#0f766e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;font-size:14px}
+body{display:flex;flex-direction:column;min-height:100%}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:#142235;color:#eef3f8}
+header h1{font-size:16px;margin:0 8px 0 0;white-space:nowrap}
+header h1 small{font-weight:500;color:#9fb2c8;font-size:12px;margin-left:6px}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 11px;cursor:pointer;min-height:34px}
+button:hover{border-color:#94a3b8}
+button:focus-visible{outline:2px solid #0ea5e9;outline-offset:2px}
+.tabs{display:flex;gap:4px;background:#22344b;padding:3px;border-radius:10px}
+.tabs button{background:transparent;color:#cfdbe8;border:0}
+.tabs button.cur{background:#f5b400;color:#1b1300;font-weight:700}
+#lessonBtn{margin-left:auto;background:#0f766e;color:#fff;border-color:#14b8a6;font-weight:700}
+#lessonBtn.active{box-shadow:0 0 0 2px #5eead4 inset}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0;display:flex;flex-direction:column;background:linear-gradient(#f4f8fc,#e3ebf4)}
+#svgWrap{flex:1;min-height:340px;position:relative}
+svg.scene{position:absolute;inset:0;width:100%;height:100%;display:none}
+svg.scene.cur{display:block}
+#side{width:340px;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:12px 14px}
+#side h2{font-size:14px;margin:4px 0 8px}
+#side h3{font-size:12px;color:var(--mute);margin:14px 0 6px;letter-spacing:.04em}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+.row button{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.cur{background:#142235;color:#fff}
+.card{border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin:6px 0;background:#fbfdff;line-height:1.6}
+.big{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:#e5ebf2;border-radius:4px;overflow:hidden;margin:4px 0}
+.bar i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.bar i.warn{background:#f59e0b}.bar i.over{background:var(--bad)}
+.state{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700}
+.state.on{background:#dcfce7;color:#166534}.state.off{background:#f1f5f9;color:#64748b}.state.trip{background:#fee2e2;color:#b91c1c}
+.danger{background:#fff1f2;border-color:#fecdd3;color:#9f1239}
+.fix{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.ctab td{padding:3px 0;font-variant-numeric:tabular-nums}.ctab{width:100%;border-collapse:collapse}
+#log{font-size:12px;color:var(--mute);max-height:150px;overflow:auto}
+#log div{padding:3px 0;border-bottom:1px dashed var(--line)}
+#log .w{color:var(--bad)}
+#toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:80%}
+#toast.show{opacity:.93}
+/* SVG 그림 */
+.lbl{font-size:13px;font-weight:700;fill:#1f2d3d}
+.sub{font-size:11px;fill:#55657a}
+.vtag rect{fill:#142235}.vtag text{fill:#ffd54a;font-size:12px;font-weight:800;font-family:Consolas,monospace}
+.wire{fill:none;stroke:#7b8796;stroke-width:2.2}
+.wire.live{stroke:#c08a00}
+.flow{fill:none;stroke:var(--live);stroke-width:3;stroke-linecap:round;stroke-dasharray:2 16;opacity:0;animation:dash .9s linear infinite}
+.flow.live{opacity:1}
+@keyframes dash{to{stroke-dashoffset:-18}}
+.clk{cursor:pointer}
+.clk:hover>*:first-child{filter:brightness(1.07)}
+.glow{transition:opacity .3s}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 1.2s linear infinite;animation-play-state:paused}
+.spin.run{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.steam{opacity:0;transition:opacity .6s}.steam.on{opacity:.85;animation:rise 3s ease-in-out infinite}
+@keyframes rise{0%{transform:translateY(0)}50%{transform:translateY(-6px)}100%{transform:translateY(0)}}
+#bolt{opacity:0}#bolt.hit{animation:flash .9s ease-out}
+@keyframes flash{0%,20%,40%{opacity:1}10%,30%{opacity:.2}100%{opacity:0}}
+.hl{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{filter:drop-shadow(0 0 0 #14b8a6)}50%{filter:drop-shadow(0 0 7px #14b8a6)}}
+@media (prefers-reduced-motion:reduce){.flow,.spin,.steam.on,.hl{animation:none!important}.flow.live{stroke-dasharray:none;opacity:.6}}
+/* 레슨 */
+#lsnDock{display:none;border-top:2px solid #142235;background:#f7fafc;padding:8px 10px 10px}
+#stage.lsn #lsnDock{display:block}
+.lhead{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:12px;color:#334155}
+.lhead .lmotto{color:#64748b;letter-spacing:.16em;font-size:11px}
+.lhead button{margin-left:auto;min-height:26px;padding:2px 9px}
+#lsnCards{display:flex;gap:8px;overflow-x:auto}
+.lcard{display:flex;align-items:center;gap:10px;min-width:210px;flex:1;text-align:left;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:10px;background:#fff;position:relative}
+.lcard.cur{border-color:#0d9488;box-shadow:0 0 0 2px #99f6e4}
+.lnum{width:28px;height:28px;flex:none;border-radius:8px;background:#142235;color:#ffd54a;display:flex;align-items:center;justify-content:center;font-weight:800}
+.ltxt b{display:block;font-size:13px}.ltxt small{color:#64748b;font-size:11px}
+.ldone{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:#0d9488;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
+#coach{position:absolute;top:10px;right:10px;width:340px;max-width:calc(100% - 20px);max-height:calc(100% - 20px);overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.22);padding:12px 14px;display:none;z-index:6;line-height:1.6}
+#coach.open{display:block}
+.chead{display:flex;align-items:center}.ctitle{font-weight:800}.chead button{margin-left:auto;min-height:26px;padding:1px 8px}
+.chips{display:flex;align-items:center;gap:4px;margin:8px 0 6px;font-size:11px}
+.chip{padding:2px 8px;border-radius:999px;color:#64748b;border:1px solid #e2e8f0}
+.chip.cur.on{background:#16a34a;color:#fff;border-color:#16a34a}.chip.cur.trip{background:#dc2626;color:#fff;border-color:#dc2626}.chip.cur.learn{background:#2563eb;color:#fff;border-color:#2563eb}
+.bars{display:flex;gap:3px;margin-bottom:6px}.bars i{flex:1;height:5px;border-radius:3px;background:#e2e8f0}
+.bars i.on.done,.bars i.on.now{background:#16a34a}.bars i.trip.done,.bars i.trip.now{background:#dc2626}.bars i.learn.done,.bars i.learn.now{background:#2563eb}.bars i.now{opacity:.55}
+.cstep{font-size:11px;color:#64748b;font-weight:700;letter-spacing:.08em}
+.say p{margin:0 0 8px}
+.tip{font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:5px 9px;margin:6px 0}
+#coach .act{display:block;width:100%;margin:8px 0 4px;background:#0f766e;color:#fff;border-color:#0f766e;font-weight:700}
+.quiz{margin-top:8px;border-top:1px dashed #cbd5e1;padding-top:8px}
+.quiz button[data-q]{display:block;width:100%;text-align:left;margin:4px 0}
+.quiz button.right{background:#dcfce7;border-color:#16a34a}.quiz button.wrong{background:#fee2e2;border-color:#dc2626}
+.good{color:#166534}.bad{color:#b91c1c}
+.cfoot{display:flex;gap:6px;margin-top:10px}.cfoot button{flex:1;font-size:12px;min-height:30px;padding:3px}
+@media (max-width:860px){
+  main{flex-direction:column}#side{width:auto;border-left:0;border-top:1px solid var(--line)}
+  #svgWrap{flex:none;height:58vw;min-height:0}
+  #coach{position:static;width:auto;max-width:none;margin:8px;box-shadow:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ 전기는 어떻게 오나 <small>발전소에서 콘센트까지</small></h1>
+  <div class="tabs" role="tablist">
+    <button data-scene="out" class="cur">🏭 발전소 → 우리 집</button>
+    <button data-scene="in">🏠 실내 배선</button>
+  </div>
+  <button id="lessonBtn">🎓 레슨</button>
+</header>
+<main>
+  <section id="stage">
+    <div id="svgWrap">
+      <svg id="out" class="scene cur" viewBox="0 0 1200 520" aria-label="발전소에서 집까지 송배전 그림"></svg>
+      <svg id="in" class="scene" viewBox="0 0 1200 520" aria-label="실내 분전반과 배선 그림"></svg>
+      <div id="toast"></div>
+    </div>
+    <div id="coach"></div>
+    <div id="lsnDock"><div class="lhead"><b>🎓 레슨 · 전기 기초</b><span class="lmotto">켜 보기 · 고장 내 보기 · 이해하기</span><button id="lsnClose">접기 ✕</button></div><div id="lsnCards"></div></div>
+  </section>
+  <aside id="side">
+    <div id="sideOut">
+      <h2>🏭 발전소 → 우리 집</h2>
+      <div class="row"><button id="bGen">발전소 가동</button><span id="sGen" class="state off" style="align-self:center">정지</span></div>
+      <h3>송전 전압 (철탑 구간)</h3>
+      <div class="seg" id="segV"><button data-v="22">22kV</button><button data-v="154">154kV</button><button data-v="345" class="cur">345kV</button><button data-v="765">765kV</button></div>
+      <div class="card">
+        <div class="sub" style="color:var(--mute)">100MW를 저항 1Ω 선로로 보낼 때</div>
+        전류 <b id="oI">-</b> · 선로 손실 <b id="oLoss">-</b>
+        <div class="bar"><i id="oLossBar"></i></div>
+        <div class="sub" style="color:var(--mute)">손실 = 전류² × 저항. 전압이 높을수록 전류가 줄어요.</div>
+      </div>
+      <h3>변전소 차단기</h3>
+      <div class="row"><span id="sCb" class="state on" style="align-self:center">투입</span><button id="bCb">재투입</button></div>
+      <h3>고장 내 보기</h3>
+      <div class="row"><button id="bBolt" class="danger">⚡ 철탑에 낙뢰</button></div>
+      <div class="card"><b>우리 집</b> <span id="sHouse" class="state off">정전</span><br><span class="sub" style="color:var(--mute)">22kV → <span id="oTv">345</span>kV → 22.9kV → 220V</span></div>
+    </div>
+    <div id="sideIn" hidden>
+      <h2>🏠 실내 배선</h2>
+      <div class="card" id="supplyCard">외부 전기 <span id="sSup" class="state on">공급 중</span></div>
+      <h3>분전반</h3>
+      <table class="ctab">
+        <tr><td>메인 누전차단기 (30mA)</td><td style="text-align:right"><button data-brk="elb">-</button></td></tr>
+        <tr><td>① 조명 15A</td><td style="text-align:right"><button data-brk="0">-</button></td></tr>
+        <tr><td>② 콘센트 20A</td><td style="text-align:right"><button data-brk="1">-</button></td></tr>
+        <tr><td>③ 에어컨 전용 20A</td><td style="text-align:right"><button data-brk="2">-</button></td></tr>
+      </table>
+      <h3>회로별 전류</h3>
+      <div class="card" id="curCard"></div>
+      <h3>기기</h3>
+      <div class="row"><button id="bSw">💡 거실 스위치</button><button id="bAc">❄ 에어컨</button></div>
+      <div class="row"><button data-plug="dryer">드라이어 1500W</button><button data-plug="heater">히터 2000W</button><button data-plug="micro">전자레인지 1200W</button></div>
+      <h3>고장 내 보기</h3>
+      <div class="row"><button id="bShort" class="danger">🔥 콘센트 합선</button><button id="bLeak" class="danger">💧 누전 발생</button></div>
+      <div class="row"><button id="bFix" class="fix">🔧 누전 수리</button></div>
+      <div class="card">계량기 <b id="kwh" class="big">0.000</b> kWh<br><span class="sub" style="color:var(--mute)">사용 전력 <b id="totW">0</b>W (시간 600배속)</span></div>
+    </div>
+    <h3>기록</h3>
+    <div id="log"></div>
+  </aside>
+</main>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
+const S = {scene: 'out', gen: false, cb: true, tv: 345,
+  elb: true, mcb: [true, true, true], sw: false, plug: {dryer: false, heater: false, micro: false}, ac: false, leak: false, ovT: [0, 0, 0], kwh: 0};
+const RATE = [15, 20, 20], W = {lamp: 60, dryer: 1500, heater: 2000, micro: 1200, ac: 2500}, NAME = {dryer: '드라이어', heater: '히터', micro: '전자레인지'};
+let toastT;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function log(m, w) { const d = document.createElement('div'); if (w) d.className = 'w'; d.textContent = new Date().toTimeString().slice(0, 8) + '  ' + m; $('#log').prepend(d); }
+
+/* ---------- 실외 장면 ---------- */
+const tower = (x, id) => {
+  const b = 430, t = 170;
+  return `<g id="${id}"><path d="M${x - 32} ${b} L${x - 6} ${t + 14} M${x + 32} ${b} L${x + 6} ${t + 14} M${x - 6} ${t + 14} L${x} ${t} L${x + 6} ${t + 14}" stroke="#56606d" stroke-width="3" fill="none"/>
+  ${[0, 1, 2, 3, 4, 5].map(i => { const y1 = b - i * 40, y2 = b - (i + 1) * 40, w1 = 32 - i * 4.2, w2 = 32 - (i + 1) * 4.2; return `<path d="M${x - w1} ${y1} L${x + w2} ${y2} M${x + w1} ${y1} L${x - w2} ${y2}" stroke="#7a8592" stroke-width="1.4"/>`; }).join('')}
+  <path d="M${x - 36} ${t + 42} H${x + 36} M${x - 28} ${t + 76} H${x + 28}" stroke="#56606d" stroke-width="3"/>
+  <path d="M${x - 36} ${t + 42} v8 M${x + 36} ${t + 42} v8 M${x - 28} ${t + 76} v8" stroke="#94a3b8" stroke-width="3"/></g>`;
+};
+const TP = x => [[x - 36, 220], [x + 36, 220], [x - 28, 254]];
+const sag = (a, b, s = 26) => `M${a[0]} ${a[1]} Q${(a[0] + b[0]) / 2} ${Math.max(a[1], b[1]) + s} ${b[0]} ${b[1]}`;
+const vtag = (x, y, id, txt) => `<g class="vtag" transform="translate(${x} ${y})"><rect x="-34" y="-12" width="68" height="22" rx="6"/><text id="${id}" text-anchor="middle" y="4">${txt}</text></g>`;
+function line(id, d) { return `<path class="wire" data-seg="${id}" d="${d}"/><path class="flow" data-seg="${id}" d="${d}"/>`; }
+function buildOut() {
+  const T1 = TP(430), T2 = TP(650), SU = [[278, 352], [290, 352], [302, 352]];
+  let lines = '';
+  for (let i = 0; i < 3; i++) lines += line('tx', `${sag(SU[i], T1[i], 30)} ${sag(T1[i], T2[i], 34).replace('M', 'L')} ${sag(T2[i], [818 + i * 12, 350], 30).replace('M', 'L')}`);
+  $('#out').innerHTML = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe2f5"/><stop offset="1" stop-color="#eef4fa"/></linearGradient>
+    <radialGradient id="win" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#fff6c2"/><stop offset="1" stop-color="#ffc94a"/></radialGradient></defs>
+  <rect width="1200" height="520" fill="url(#sky)"/>
+  <path d="M0 430 H1200 V520 H0z" fill="#9cc27a"/><path d="M0 430 H1200" stroke="#7fa862" stroke-width="3"/>
+  <g class="clk" id="plant" data-act="gen">
+    <rect x="40" y="300" width="190" height="130" rx="4" fill="#cfd8e3" stroke="#8795a6"/>
+    <path d="M58 300 q10 -40 0 -86 h52 q-10 46 0 86z" fill="#dfe6ee" stroke="#8795a6"/><path d="M128 300 q10 -40 0 -86 h52 q-10 46 0 86z" fill="#dfe6ee" stroke="#8795a6"/>
+    <g class="steam" id="steam"><ellipse cx="84" cy="200" rx="30" ry="14" fill="#fff"/><ellipse cx="154" cy="196" rx="32" ry="15" fill="#fff"/><ellipse cx="118" cy="182" rx="26" ry="12" fill="#fff"/></g>
+    <rect x="58" y="334" width="40" height="30" fill="#9fb0c3"/><rect x="58" y="374" width="40" height="30" fill="#9fb0c3"/>
+    <circle cx="180" cy="378" r="30" fill="#3b4a5c"/><g class="spin" id="rotor"><path d="M180 352 V404 M154 378 H206 M162 360 L198 396 M198 360 L162 396" stroke="#ffd54a" stroke-width="4"/></g>
+    <text x="135" y="452" text-anchor="middle" class="lbl">① 발전소</text><text x="135" y="468" text-anchor="middle" class="sub">눌러서 가동 · 발전기 22kV</text></g>
+  ${line('gen', 'M210 378 H260 V360')}
+  <g><rect x="254" y="360" width="62" height="70" rx="4" fill="#64748b"/>${[0, 1, 2, 3, 4].map(i => `<rect x="${258 + i * 12}" y="368" width="6" height="54" fill="#4b5563"/>`).join('')}
+    ${SU.map(p => `<rect x="${p[0] - 3}" y="${p[1]}" width="6" height="10" fill="#e2e8f0"/>`).join('')}
+    <text x="285" y="452" text-anchor="middle" class="lbl">② 승압 변압기</text><text x="285" y="468" text-anchor="middle" class="sub">22kV → 송전 전압</text></g>
+  ${lines}${tower(430, 't1')}${tower(650, 't2')}
+  <g id="bolt"><path d="M690 20 L660 110 L684 110 L650 200 L700 96 L676 96 L712 20z" fill="#ffe14d" stroke="#f59e0b" stroke-width="2"/></g>
+  <text x="540" y="452" text-anchor="middle" class="lbl">③ 송전 철탑</text><text x="540" y="468" text-anchor="middle" class="sub">먼 거리를 높은 전압으로</text>
+  <g><rect x="790" y="330" width="140" height="100" fill="none" stroke="#7b8796" stroke-dasharray="4 4"/>
+    <rect x="806" y="356" width="50" height="60" rx="4" fill="#64748b"/>${[0, 1, 2].map(i => `<rect x="${815 + i * 12}" y="346" width="6" height="12" fill="#e2e8f0"/>`).join('')}
+    <g class="clk" id="cbBox" data-act="cb"><rect x="872" y="360" width="44" height="50" rx="6" fill="#1f2d3d"/><circle id="cbLed" cx="894" cy="378" r="9" fill="#16a34a"/><text x="894" y="402" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">CB</text></g>
+    <text x="860" y="452" text-anchor="middle" class="lbl">④ 변전소</text><text x="860" y="468" text-anchor="middle" class="sub">→ 22.9kV · 차단기 CB</text></g>
+  ${line('dist', 'M916 372 Q945 300 968 262 M916 384 Q960 310 1012 262')}
+  <g><rect x="986" y="250" width="8" height="180" fill="#8b7355"/><rect x="960" y="256" width="60" height="7" fill="#5b4b3a"/>
+    <rect x="1000" y="282" width="26" height="40" rx="6" fill="#94a3b8" stroke="#64748b"/><text x="1013" y="306" text-anchor="middle" font-size="9" font-weight="700" fill="#1f2d3d">TR</text>
+    <text x="990" y="452" text-anchor="middle" class="lbl">⑤ 전주</text><text x="990" y="468" text-anchor="middle" class="sub">주상변압기 → 220V</text></g>
+  ${line('svc', 'M1024 296 Q1050 330 1082 356')}
+  <g><path d="M1056 350 L1125 300 L1194 350z" fill="#c2552d"/><rect x="1068" y="350" width="114" height="80" fill="#f1e7d3" stroke="#b9a27c"/>
+    <rect id="w1" x="1080" y="366" width="28" height="24" fill="#5b6675" stroke="#8a6d45" stroke-width="2"/><rect id="w2" x="1142" y="366" width="28" height="24" fill="#5b6675" stroke="#8a6d45" stroke-width="2"/>
+    <rect x="1112" y="392" width="24" height="38" fill="#8a6d45"/><rect x="1072" y="356" width="10" height="12" fill="#334155"/>
+    <text x="1125" y="452" text-anchor="middle" class="lbl">⑥ 우리 집</text><text x="1125" y="468" text-anchor="middle" class="sub">인입선 · 계량기</text></g>
+  ${vtag(235, 340, 'vGen', '22kV')}${vtag(540, 140, 'vTx', '345kV')}${vtag(950, 240, 'vDist', '22.9kV')}${vtag(1060, 286, 'vSvc', '220V')}`;
+}
+
+/* ---------- 실내 장면 ---------- */
+const brk = (x, y, w, h, key, label) => `<g class="clk" data-act="brk" data-k="${key}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="#e7ecf2" stroke="#94a3b8"/>
+  <rect id="lev_${key}" x="${x + w / 2 - 7}" y="${y + 10}" width="14" height="${h / 2 - 10}" rx="3" fill="#16a34a"/>
+  <text x="${x + w / 2}" y="${y + h + 15}" text-anchor="middle" font-size="11" font-weight="700" fill="#e2e8f0">${label}</text></g>`;
+function wires(seg, pts, pe) {
+  const d = (dx, dy) => pts.map((p, i) => `${i ? 'L' : 'M'}${p[0] + dx} ${p[1] + dy}`).join(' ');
+  return `<path d="${d(0, 0)}" fill="none" stroke="var(--L)" stroke-width="3"/><path d="${d(6, 6)}" fill="none" stroke="var(--N)" stroke-width="3"/>
+  ${pe ? `<path d="${d(12, 12)}" fill="none" stroke="var(--PE)" stroke-width="3" stroke-dasharray="7 5"/>` : ''}<path class="flow" data-seg="${seg}" d="${d(0, 0)}"/>`;
+}
+const appl = (x, k, label, icon) => `<g class="clk" data-act="plug" data-k="${k}"><rect id="ap_${k}" x="${x}" y="402" width="68" height="54" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2"/>
+  <text x="${x + 34}" y="426" text-anchor="middle" font-size="18">${icon}</text><text x="${x + 34}" y="447" text-anchor="middle" font-size="11" font-weight="700" fill="#1f2d3d">${label}</text>
+  <path id="cord_${k}" d="M${x + 34} 402 Q${x + 34} 370 840 352" fill="none" stroke="#334155" stroke-width="2.5" opacity="0"/></g>`;
+function buildIn() {
+  $('#in').innerHTML = `<rect width="1200" height="520" fill="#eef3f8"/>
+  ${line('svcIn', 'M0 70 H40')}
+  <g><rect x="40" y="40" width="90" height="120" rx="8" fill="#dfe6ee" stroke="#8795a6"/><text x="85" y="62" text-anchor="middle" font-size="11" font-weight="700">계량기</text>
+    <rect x="52" y="74" width="66" height="24" rx="3" fill="#0f172a"/><text id="kwhSvg" x="85" y="91" text-anchor="middle" fill="#7dd3fc" font-family="Consolas,monospace" font-size="13">0000.0</text>
+    <ellipse id="disc" cx="85" cy="124" rx="24" ry="5" fill="#94a3b8"/><text x="85" y="150" text-anchor="middle" class="sub">kWh</text></g>
+  ${wires('main', [[130, 100], [170, 100]])}
+  <g><rect x="170" y="40" width="250" height="300" rx="10" fill="#1f2d3d"/><text x="295" y="64" text-anchor="middle" fill="#e2e8f0" font-weight="800" font-size="13">분전반</text>
+    ${brk(188, 84, 64, 110, 'elb', '누전 30mA')}<g class="clk" data-act="test"><rect x="200" y="160" width="40" height="18" rx="4" fill="#f59e0b"/><text x="220" y="173" text-anchor="middle" font-size="10" font-weight="700">TEST</text></g>
+    ${brk(270, 98, 40, 90, '0', '①조명')}${brk(320, 98, 40, 90, '1', '②콘센트')}${brk(370, 98, 40, 90, '2', '③에어컨')}
+    <text x="295" y="250" text-anchor="middle" fill="#94a3b8" font-size="11">갈색 L(활선) · 청색 N(중성선)</text><text x="295" y="268" text-anchor="middle" fill="#94a3b8" font-size="11">녹황 PE(접지)</text>
+    <text id="panelMsg" x="295" y="310" text-anchor="middle" fill="#fca5a5" font-size="13" font-weight="800"></text></g>
+  <rect x="460" y="40" width="720" height="440" fill="#fbf7ef" stroke="#c9b48f" stroke-width="3"/>
+  <path d="M700 40 V480 M940 40 V480" stroke="#c9b48f" stroke-width="3"/>
+  <text x="580" y="66" text-anchor="middle" class="lbl">거실 (① 조명)</text><text x="820" y="66" text-anchor="middle" class="lbl">주방 (② 콘센트)</text><text x="1060" y="66" text-anchor="middle" class="lbl">안방 (③ 에어컨 전용)</text>
+  ${wires('c0', [[290, 340], [290, 496], [640, 496], [640, 318]])}${wires('c0b', [[646, 270], [646, 110], [580, 110], [580, 132]])}
+  ${wires('c1', [[340, 340], [340, 490], [826, 490], [826, 360]], true)}
+  ${wires('c2', [[390, 340], [390, 478], [1150, 478], [1150, 196], [1100, 196], [1100, 174]], true)}
+  <circle id="lampGlow" cx="580" cy="160" r="70" fill="#ffe680" opacity="0" class="glow"/>
+  <path d="M566 132 h28 l8 26 h-44z" fill="#cbd5e1" stroke="#64748b"/><circle id="bulb" cx="580" cy="166" r="11" fill="#e2e8f0" stroke="#94a3b8"/>
+  <g class="clk" data-act="sw"><rect x="630" y="270" width="34" height="48" rx="5" fill="#fff" stroke="#94a3b8" stroke-width="2"/><rect id="swLever" x="640" y="278" width="14" height="16" rx="3" fill="#64748b"/><text x="647" y="336" text-anchor="middle" class="sub">스위치</text></g>
+  <g><rect x="816" y="330" width="40" height="30" rx="6" fill="#fff" stroke="#94a3b8" stroke-width="2"/><circle cx="830" cy="345" r="3" fill="#334155"/><circle cx="842" cy="345" r="3" fill="#334155"/><text x="836" y="322" text-anchor="middle" class="sub">콘센트</text>
+    <g id="spark" opacity="0"><path d="M836 326 l-8 -16 l10 6 l2 -14 l6 16 l-8 -4z" fill="#ffb020"/></g></g>
+  ${appl(710, 'dryer', '드라이어', '💨')}${appl(786, 'heater', '히터', '🔥')}${appl(862, 'micro', '전자레인지', '🍲')}
+  <g class="clk" data-act="ac"><rect x="980" y="130" width="160" height="44" rx="10" fill="#fff" stroke="#94a3b8" stroke-width="2"/><rect x="992" y="160" width="136" height="6" rx="3" fill="#cbd5e1"/>
+    <circle id="acLed" cx="1126" cy="144" r="4" fill="#cbd5e1"/><text x="1030" y="152" font-size="12" font-weight="700" fill="#1f2d3d">에어컨 2500W</text>
+    <g id="acAir" opacity="0"><path d="M1000 186 q10 12 0 24 M1040 186 q10 12 0 24 M1080 186 q10 12 0 24 M1120 186 q10 12 0 24" stroke="#60a5fa" stroke-width="2.5" fill="none"/></g></g>
+  <g id="drop" opacity="0"><path d="M760 300 q-10 18 0 24 q10 -6 0 -24z" fill="#38bdf8"/><text x="760" y="296" text-anchor="middle" font-size="11" font-weight="800" fill="#0369a1">누전!</text></g>`;
+}
+
+/* ---------- 상태 계산 ---------- */
+const supply = () => S.gen && S.cb;
+const live = i => supply() && S.elb && S.mcb[i];
+const loadW = i => i === 0 ? (S.sw ? W.lamp : 0) : i === 1 ? Object.keys(S.plug).reduce((a, k) => a + (S.plug[k] ? W[k] : 0), 0) : (S.ac ? W.ac : 0);
+const amps = i => live(i) ? loadW(i) / 220 : 0;
+function trip(what, why) {
+  if (what === 'elb') S.elb = false; else S.mcb[what] = false;
+  log(`⚠ ${what === 'elb' ? '누전차단기' : ['조명', '콘센트', '에어컨'][what] + ' 차단기'} 트립 — ${why}`, true);
+  toast(`차단기 트립: ${why}`);
+}
+function lossFor(kv) { const I = 100e6 / (kv * 1e3); return {I, pct: I * I * 1 / 100e6 * 100}; }
+function tick(dt) {
+  for (let i = 0; i < 3; i++) {
+    const a = amps(i);
+    if (a > RATE[i]) { S.ovT[i] += dt; if (S.ovT[i] > 2) { trip(i, `과부하 ${a.toFixed(1)}A > ${RATE[i]}A`); S.ovT[i] = 0; } } else S.ovT[i] = 0;
+  }
+  if (S.leak && live(1)) trip('elb', '누전 감지 (새는 전류 30mA 이상)');
+  const tot = [0, 1, 2].reduce((a, i) => a + (live(i) ? loadW(i) : 0), 0);
+  S.kwh += tot * dt * 600 / 3.6e6;
+  render(tot);
+}
+function setFlow(svg, seg, on, dur) {
+  svg.querySelectorAll(`[data-seg="${seg}"]`).forEach(p => {
+    p.classList.toggle('live', on);
+    if (p.classList.contains('flow') && dur) p.style.animationDuration = dur + 's';
+  });
+}
+function render(tot) {
+  const o = $('#out'), n = $('#in'), sup = supply(), L = lossFor(S.tv);
+  $('#rotor').classList.toggle('run', S.gen); $('#steam').classList.toggle('on', S.gen);
+  setFlow(o, 'gen', S.gen, 0.7); setFlow(o, 'tx', S.gen, Math.max(0.35, Math.min(3, 1200 / L.I))); setFlow(o, 'dist', sup, 0.9); setFlow(o, 'svc', sup, 0.9);
+  $('#cbLed').setAttribute('fill', S.cb ? '#16a34a' : '#dc2626');
+  ['w1', 'w2'].forEach(id => $('#' + id).setAttribute('fill', sup ? 'url(#win)' : '#5b6675'));
+  $('#vTx').textContent = S.tv + 'kV'; $('#oTv').textContent = S.tv;
+  $('#oI').textContent = Math.round(L.I).toLocaleString() + 'A'; $('#oLoss').textContent = L.pct < 0.1 ? L.pct.toFixed(3) + '%' : L.pct.toFixed(1) + '%';
+  const lb = $('#oLossBar'); lb.style.width = Math.min(100, L.pct * 4) + '%'; lb.className = L.pct > 5 ? 'over' : L.pct > 0.3 ? 'warn' : '';
+  st('#sGen', S.gen ? 'on' : 'off', S.gen ? '가동 중' : '정지'); $('#bGen').textContent = S.gen ? '발전소 정지' : '발전소 가동';
+  st('#sCb', S.cb ? 'on' : 'trip', S.cb ? '투입' : '트립 (개방)');
+  st('#sHouse', sup ? 'on' : 'off', sup ? '전기 들어옴' : '정전');
+  // 실내
+  st('#sSup', sup ? 'on' : 'trip', sup ? '공급 중' : '정전 (발전소·변전소 확인)');
+  setFlow(n, 'svcIn', sup, 0.9); setFlow(n, 'main', sup && S.elb && tot > 0, 0.9);
+  const segs = [['c0', 0], ['c0b', 0], ['c1', 1], ['c2', 2]];
+  for (const [sg, i] of segs) { const a = amps(i); setFlow(n, sg, a > 0, a ? Math.max(0.25, 1.6 - a / 14) : 1); }
+  $('#lev_elb').setAttribute('y', S.elb ? 94 : 136); $('#lev_elb').setAttribute('fill', S.elb ? '#16a34a' : '#dc2626');
+  for (let i = 0; i < 3; i++) { const l = $('#lev_' + i); l.setAttribute('y', S.mcb[i] ? 108 : 146); l.setAttribute('fill', S.mcb[i] ? '#16a34a' : '#dc2626'); }
+  const lit = amps(0) > 0;
+  $('#lampGlow').setAttribute('opacity', lit ? 0.55 : 0); $('#bulb').setAttribute('fill', lit ? '#fff3a3' : '#e2e8f0');
+  $('#swLever').setAttribute('y', S.sw ? 278 : 296);
+  for (const k in S.plug) {
+    $('#ap_' + k).setAttribute('fill', S.plug[k] ? (live(1) ? '#fef3c7' : '#e2e8f0') : '#f1f5f9');
+    $('#ap_' + k).setAttribute('stroke', S.plug[k] ? '#d97706' : '#94a3b8'); $('#cord_' + k).setAttribute('opacity', S.plug[k] ? 1 : 0);
+  }
+  const acOn = amps(2) > 0; $('#acLed').setAttribute('fill', acOn ? '#22c55e' : '#cbd5e1'); $('#acAir').setAttribute('opacity', acOn ? 1 : 0);
+  $('#drop').setAttribute('opacity', S.leak ? 1 : 0);
+  $('#panelMsg').textContent = !sup ? '정전' : !S.elb ? '누전차단기 트립' : S.mcb.some(x => !x) ? '내려간 차단기 있음' : '';
+  $('#kwhSvg').textContent = S.kwh.toFixed(1).padStart(6, '0'); $('#kwh').textContent = S.kwh.toFixed(3); $('#totW').textContent = tot.toLocaleString();
+  $('#disc').setAttribute('rx', tot ? 24 * Math.abs(Math.cos(performance.now() / 1000 * (0.5 + tot / 1500))) + 2 : 24);
+  $('#curCard').innerHTML = [0, 1, 2].map(i => {
+    const a = amps(i), p = a / RATE[i] * 100;
+    return `<div>${['① 조명', '② 콘센트', '③ 에어컨'][i]} <b style="float:right">${a.toFixed(1)}A / ${RATE[i]}A</b></div><div class="bar"><i class="${p > 100 ? 'over' : p > 80 ? 'warn' : ''}" style="width:${Math.min(100, p)}%"></i></div>`;
+  }).join('');
+  $$('[data-brk]').forEach(b => { const k = b.dataset.brk, on = k === 'elb' ? S.elb : S.mcb[+k]; b.textContent = on ? 'ON ▲' : 'OFF ▼ 올리기'; b.className = on ? '' : 'danger'; });
+  $('#bSw').textContent = S.sw ? '💡 거실 스위치 끄기' : '💡 거실 스위치 켜기';
+  $('#bAc').textContent = S.ac ? '❄ 에어컨 끄기' : '❄ 에어컨 켜기';
+  $$('[data-plug]').forEach(b => b.style.background = S.plug[b.dataset.plug] ? '#fef3c7' : '');
+}
+function st(sel, cls, txt) { const e = $(sel); e.className = 'state ' + cls; e.textContent = txt; }
+
+/* ---------- 조작 ---------- */
+const ACT = {
+  gen() { S.gen = !S.gen; log(`발전소 ${S.gen ? '가동' : '정지'}`); },
+  cb() { if (S.cb) { S.cb = false; log('변전소 차단기 수동 개방'); } else { S.cb = true; log('변전소 차단기 재투입'); } },
+  bolt() {
+    const b = $('#bolt'); b.classList.remove('hit'); void b.getBoundingClientRect(); b.classList.add('hit');
+    if (S.gen && S.cb) { setTimeout(() => { S.cb = false; log('⚡ 낙뢰로 선로 고장 → 변전소 차단기(CB) 트립, 이 지역 정전', true); toast('낙뢰! 변전소 차단기가 떨어졌어요'); }, 250); }
+    else log('낙뢰 — 선로에 전기가 없어 영향 없음');
+  },
+  brk(k) {
+    if (k === 'elb') { if (!S.elb && S.leak) { toast('누전이 남아 있어 바로 다시 떨어져요. 먼저 수리하세요.'); } S.elb = !S.elb; log(`누전차단기 ${S.elb ? 'ON' : 'OFF'}`); return; }
+    const i = +k; S.mcb[i] = !S.mcb[i]; S.ovT[i] = 0; log(`${['조명', '콘센트', '에어컨'][i]} 차단기 ${S.mcb[i] ? 'ON' : 'OFF'}`);
+  },
+  test() { if (S.elb && supply()) trip('elb', 'TEST 버튼 (정상 동작 확인)'); },
+  sw() { S.sw = !S.sw; },
+  ac() { S.ac = !S.ac; },
+  plug(k) { S.plug[k] = !S.plug[k]; log(`${NAME[k]} ${S.plug[k] ? '꽂음' : '뺌'}`); },
+  short() {
+    const sp = $('#spark'); sp.setAttribute('opacity', 1); setTimeout(() => sp.setAttribute('opacity', 0), 700);
+    if (live(1)) trip(1, '단락(합선) — 순간적으로 큰 전류'); else log('합선 — 회로에 전기가 없어 영향 없음');
+  },
+  leak() { S.leak = true; log('💧 주방 기기에서 누전 발생'); },
+  fix() { if (S.leak) { S.leak = false; log('🔧 누전 수리 완료'); } }
+};
+function act(name, k) { ACT[name](k); tick(0); }
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-act]'); if (g) return act(g.dataset.act, g.dataset.k);
+  const b = e.target.closest('[data-brk]'); if (b) return act('brk', b.dataset.brk);
+  const p = e.target.closest('[data-plug]'); if (p) return act('plug', p.dataset.plug);
+});
+$('#bGen').onclick = () => act('gen'); $('#bCb').onclick = () => { if (!S.cb) act('cb'); else toast('이미 투입되어 있어요'); };
+$('#bBolt').onclick = () => act('bolt'); $('#bSw').onclick = () => act('sw'); $('#bAc').onclick = () => act('ac');
+$('#bShort').onclick = () => act('short'); $('#bLeak').onclick = () => act('leak'); $('#bFix').onclick = () => act('fix');
+$('#segV').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; S.tv = +b.dataset.v; $$('#segV button').forEach(x => x.classList.toggle('cur', x === b)); log(`송전 전압 ${S.tv}kV`); tick(0); };
+function setScene(s) {
+  S.scene = s; $$('.tabs button').forEach(b => b.classList.toggle('cur', b.dataset.scene === s));
+  $$('svg.scene').forEach(v => v.classList.toggle('cur', v.id === s));
+  $('#sideOut').hidden = s !== 'out'; $('#sideIn').hidden = s !== 'in';
+}
+$$('.tabs button').forEach(b => b.onclick = () => setScene(b.dataset.scene));
+
+/* ---------- 레슨 ---------- */
+const PH = {on: ['켜 보기', 'on'], trip: ['고장 내 보기', 'trip'], learn: ['이해하기', 'learn']};
+const LESSONS = [
+  {t: '발전소에서 우리 집까지', sub: '송전 · 변전 · 배전', scene: 'out', reset: () => Object.assign(S, {gen: false, cb: true, tv: 345}),
+    steps: [
+      {ph: 'on', hl: '#plant', say: '<b>① 발전소</b>를 눌러 가동하세요. 전기가 어디를 지나 집까지 가는지 노란 흐름을 따라가 보세요.', ok: () => supply()},
+      {ph: 'on', hl: '#segV', say: '오른쪽에서 송전 전압을 <b>22kV</b>로 낮춰 보세요. 전류와 손실이 어떻게 바뀌나요?', tip: '철탑 위 노란 흐름도 빨라져요. 전류가 커졌다는 뜻이에요.', ok: () => S.tv === 22, hold: 1},
+      {ph: 'on', hl: '#segV', say: '이번엔 <b>345kV</b>로 올려 보세요.', ok: () => S.tv === 345, hold: 1},
+      {ph: 'trip', hl: '#t2', say: '철탑에 <b>낙뢰</b>를 떨어뜨려 볼게요. 아래 버튼을 누르세요.', act: ['⚡ 낙뢰 떨어뜨리기', () => act('bolt')], ok: () => S.gen && !S.cb},
+      {ph: 'trip', hl: '#cbBox', say: '집이 정전됐어요. <b>④ 변전소 차단기(CB)</b>를 눌러 다시 투입하세요.', ok: () => supply()},
+      {ph: 'learn', say: `<p>발전소는 22kV 정도로 전기를 만들고, <b>승압 변압기</b>로 154~765kV까지 올려 철탑으로 보내요.</p>
+        <p>같은 전력이면 <b>전압이 높을수록 전류가 작아요</b>. 선로 손실은 전류의 제곱에 비례해서, 22kV로 보내면 손실이 20%가 넘지만 345kV면 0.1%도 안 돼요.</p>
+        <p>도시 근처 <b>변전소</b>에서 22.9kV로 낮추고, 전주의 <b>주상변압기</b>가 집에서 쓰는 220V로 한 번 더 낮춰요. 낙뢰 같은 사고가 나면 변전소 차단기가 그 구간을 끊어 큰 사고를 막아요.</p>`,
+        quiz: {q: '전기를 먼 곳까지 보낼 때 전압을 높이는 가장 큰 이유는?', opts: ['전류가 줄어 선로 손실(I²R)이 줄어서', '전기가 더 빨리 도착해서', '집에서 높은 전압을 바로 쓰려고'], a: 0,
+          why: '전력 = 전압 × 전류. 전압을 15배 올리면 전류는 1/15, 손실은 1/225로 줄어요.'}}
+    ]},
+  {t: '분전반과 과부하', sub: '차단기가 내려가는 이유', scene: 'in', reset: () => Object.assign(S, {gen: true, cb: true, elb: true, mcb: [true, true, true], sw: false, ac: false, leak: false, plug: {dryer: false, heater: false, micro: false}}),
+    steps: [
+      {ph: 'on', hl: '[data-act="sw"]', say: '거실 <b>스위치</b>를 눌러 조명을 켜 보세요. 분전반 ①번 차단기에서 전구까지 전기가 흘러요.', tip: '갈색 선이 활선(L), 청색 선이 중성선(N)이에요.', ok: () => amps(0) > 0},
+      {ph: 'trip', hl: '[data-k="heater"]', say: '주방 콘센트에 <b>드라이어·히터·전자레인지</b>를 모두 꽂아 보세요. 2초쯤 지나면?', tip: '오른쪽 회로별 전류 막대를 보세요.', ok: () => !S.mcb[1]},
+      {ph: 'trip', hl: '[data-k="1"]', say: '<b>히터</b>를 뽑고, 분전반 <b>②콘센트 차단기</b>를 다시 올리세요.', ok: () => !S.plug.heater && S.mcb[1]},
+      {ph: 'learn', say: `<p>전류(A) = 전력(W) ÷ 전압(V). 드라이어 1500W + 히터 2000W + 전자레인지 1200W = 4700W ÷ 220V ≈ <b>21.4A</b>예요.</p>
+        <p>콘센트 회로 차단기는 <b>20A</b>라서, 넘는 전류가 계속되면 전선이 뜨거워지기 전에 스스로 내려가요. 이게 <b>과부하 트립</b>이에요.</p>
+        <p>그래서 에어컨처럼 큰 기기는 <b>전용 회로</b>(③)를 따로 써요. 멀티탭에 큰 기기를 몰아 꽂으면 위험한 이유도 같아요.</p>`,
+        quiz: {q: '220V, 20A 차단기 회로에서 동시에 쓸 수 있는 전력은 대략 얼마까지일까요?', opts: ['2,200W', '4,400W', '20,000W'], a: 1, why: '220V × 20A = 4,400W. 히터 2000W 두 대만 써도 거의 한계예요.'}}
+    ]},
+  {t: '누전차단기', sub: '사람을 지키는 30mA', scene: 'in', reset: () => Object.assign(S, {gen: true, cb: true, elb: true, mcb: [true, true, true], leak: false, plug: {dryer: true, heater: false, micro: false}}),
+    steps: [
+      {ph: 'on', hl: '[data-act="ac"]', say: '안방 <b>에어컨</b>을 켜 보세요. 에어컨은 ③번 <b>전용 회로</b>로 들어가요.', ok: () => amps(2) > 0},
+      {ph: 'trip', hl: '#drop', say: '주방 드라이어에서 <b>누전</b>이 생긴 상황을 만들어 볼게요.', act: ['💧 누전 발생', () => act('leak')], ok: () => !S.elb},
+      {ph: 'trip', hl: '[data-k="elb"]', say: '집 전체가 꺼졌어요. <b>누전 수리</b>를 누른 다음 <b>누전차단기</b>를 다시 올리세요.', tip: '수리하지 않고 올리면 바로 다시 떨어져요.', act: ['🔧 누전 수리', () => act('fix')], ok: () => !S.leak && S.elb},
+      {ph: 'learn', say: `<p>정상이라면 활선(L)으로 나간 전류와 중성선(N)으로 돌아오는 전류가 <b>같아요</b>.</p>
+        <p>누전이 생기면 일부가 물이나 사람 몸, 접지(PE)로 새서 두 전류가 달라져요. <b>누전차단기</b>는 이 차이가 <b>30mA</b>를 넘으면 0.03초 안에 집 전체를 끊어요. 사람이 감전돼도 목숨을 지키는 기준이에요.</p>
+        <p>분전반의 <b>TEST</b> 버튼으로 한 달에 한 번 정상 동작을 확인하는 게 좋아요.</p>`,
+        quiz: {q: '누전차단기는 무엇을 보고 전기를 끊을까요?', opts: ['전압이 220V보다 높아질 때', '나간 전류와 돌아온 전류의 차이가 30mA를 넘을 때', '전력 사용량이 4,400W를 넘을 때'], a: 1,
+          why: '과부하는 배선용 차단기(MCB)가, 새는 전류는 누전차단기(ELB)가 담당해요.'}}
+    ]}
+];
+const LKEY = 'power-grid-lessons-v1';
+let done = {}; try { done = JSON.parse(localStorage.getItem(LKEY) || '{}'); } catch (e) {}
+let L = null;
+function dock() {
+  $('#lsnCards').innerHTML = LESSONS.map((l, i) => `<button class="lcard ${L && L.i === i ? 'cur' : ''}" data-ls="${i}"><span class="lnum">${i + 1}</span><span class="ltxt"><b>${l.t}</b><small>${l.sub}</small></span>${done[i] ? '<span class="ldone">✓</span>' : ''}</button>`).join('');
+}
+function clearHl() { $$('.hl').forEach(e => e.classList.remove('hl')); }
+function coach() {
+  const box = $('#coach'); clearHl();
+  if (!L) { box.classList.remove('open'); return; }
+  const ls = LESSONS[L.i], sp = ls.steps[L.s];
+  box.classList.add('open');
+  const chips = Object.keys(PH).map(k => `<span class="chip ${PH[k][1]} ${sp.ph === k ? 'cur' : ''}">${PH[k][0]}</span>`).join('·');
+  const bars = ls.steps.map((s, i) => `<i class="${PH[s.ph][1]} ${i < L.s ? 'done' : i === L.s ? 'now' : ''}"></i>`).join('');
+  box.innerHTML = `<div class="chead"><span class="ctitle">레슨 ${L.i + 1}. ${ls.t}</span><button id="cX" aria-label="레슨 닫기">✕</button></div><div class="chips">${chips}</div><div class="bars">${bars}</div>
+    <div class="cstep">STEP ${L.s + 1} / ${ls.steps.length}</div><div class="say">${sp.say}</div>${sp.tip ? `<div class="tip">💡 ${sp.tip}</div>` : ''}
+    ${sp.act ? `<button class="act" id="cAct">${sp.act[0]}</button>` : ''}
+    ${sp.quiz ? `<div class="quiz"><b>Q. ${sp.quiz.q}</b>${sp.quiz.opts.map((o, i) => `<button data-q="${i}">${o}</button>`).join('')}<div id="cFb"></div></div>` : ''}
+    <div class="cfoot"><button id="cPrev" ${L.s ? '' : 'disabled'}>◀ 이전</button><button id="cRe">↺ 처음부터</button><button id="cSkip">건너뛰기 ▶</button></div>`;
+  $('#cX').onclick = () => { L = null; coach(); dock(); };
+  $('#cPrev').onclick = () => go(L.s - 1); $('#cSkip').onclick = () => go(L.s + 1); $('#cRe').onclick = () => start(L.i);
+  if (sp.act) $('#cAct').onclick = sp.act[1];
+  box.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+    const q = sp.quiz, fb = $('#cFb');
+    if (+b.dataset.q === q.a) {
+      b.classList.add('right'); done[L.i] = true; try { localStorage.setItem(LKEY, JSON.stringify(done)); } catch (e) {} dock();
+      fb.innerHTML = `<p class="good">정답이에요! ${q.why}</p><button class="act" id="cNext">${L.i + 1 < LESSONS.length ? '다음 레슨 ▶' : '모두 완료 🎉'}</button>`;
+      $('#cNext').onclick = () => L.i + 1 < LESSONS.length ? start(L.i + 1) : (L = null, coach(), dock());
+    } else { b.classList.add('wrong'); fb.innerHTML = '<p class="bad">다시 생각해 보세요. 위 설명을 한 번 더 읽어 보세요.</p>'; }
+  });
+  if (sp.hl) $$(sp.hl).forEach(e => e.classList.add('hl'));
+}
+function go(n) { const ls = LESSONS[L.i]; if (n < 0) return; if (n >= ls.steps.length) { done[L.i] = true; L = null; coach(); dock(); return; } L.s = n; L.held = 0; coach(); }
+function start(i) { const ls = LESSONS[i]; ls.reset(); S.ovT = [0, 0, 0]; setScene(ls.scene); L = {i, s: 0, held: 0}; dock(); coach(); log(`레슨 시작: ${ls.t}`); tick(0); }
+function lessonTick(dt) {
+  if (!L) return;
+  const sp = LESSONS[L.i].steps[L.s]; if (!sp.ok) return;
+  L.held = sp.ok() ? L.held + dt : 0;
+  if (L.held >= (sp.hold || 0.2)) { L.held = -99; const s = L.s, i = L.i; setTimeout(() => { if (L && L.i === i && L.s === s) go(s + 1); }, 400); }
+}
+$('#lessonBtn').onclick = () => { const on = $('#stage').classList.toggle('lsn'); $('#lessonBtn').classList.toggle('active', on); if (!on) { L = null; coach(); } };
+$('#lsnClose').onclick = () => $('#lessonBtn').click();
+$('#lsnCards').onclick = e => { const b = e.target.closest('[data-ls]'); if (b) start(+b.dataset.ls); };
+
+/* ---------- 시작 ---------- */
+buildOut(); buildIn(); dock();
+let last = performance.now();
+setInterval(() => { const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now; tick(dt); lessonTick(dt); }, 100);
+$('#lessonBtn').click(); tick(0);
+log('준비 완료 — 🎓 레슨 1부터 시작해 보세요');
+</script>
+</body>
+</html>

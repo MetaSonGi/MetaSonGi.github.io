@@ -764,8 +764,8 @@ function exColor(a, b) {
   if (a.startsWith('pw.p') || b.startsWith('pw.p')) return '#dc2626';
   return '#2563eb';
 }
-function loadExercise(i, withLinks) {
-  if (comps.length && !confirm('현재 작업대의 내용이 지워집니다. 계속할까요?')) return;
+function loadExercise(i, withLinks, force) {
+  if (comps.length && !force && !confirm('현재 작업대의 내용이 지워집니다. 계속할까요?')) return;
   const ex = EXS[i];
   closeLadder();
   comps = []; links = []; nextId = 1; selSet = new Set(); selLink = null; reindex();
@@ -896,12 +896,12 @@ window.addEventListener('DOMContentLoaded', () => {
     $('#empty').innerHTML = '<div><b>3D 엔진(Three.js)을 불러오지 못했습니다.</b><br>js 폴더에 three.min.js 파일이 있는지 확인하거나, 2D 버전(index_2d.html)을 사용하세요.</div>';
     return;
   }
-  initView(); initPalette(); initHeader(); initLadder(); initExercises(); initGuide();
+  initView(); initPalette(); initHeader(); initLadder(); initExercises(); initGuide(); initLessons();
   $('#ldHelp').onclick = () => openGuide(ladderId && isExtPlc(byId[ladderId]) ? 'builtin' : 'patterns');
   let loaded = false;
   try { const s = localStorage.getItem(KEY); if (s) { deserialize(JSON.parse(s)); loaded = comps.length > 0; } } catch (e) {}
   rebuildAll(); updateRunBtn(); renderProps();
-  if (loaded) fitView(); else { updateCam(); document.querySelector('.tabs [data-tab="ex"]').click(); }
+  if (loaded) fitView(); else { updateCam(); document.querySelector('.tabs [data-tab="ex"]').click(); $('#lessonBtn').click(); }
   let demo = '';
   try { demo = new URLSearchParams(location.search).get('demo') || ''; } catch (e) {}
   if (DEMOS[demo] || !loaded) startDemo(DEMOS[demo] ? demo : 'conveyor');

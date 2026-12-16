@@ -106,6 +106,42 @@ main{flex:1;display:flex;min-height:0}
 .gN{font-size:12px;font-weight:700;fill:#0f766e}.gB{fill:#fff;stroke:#1f2937;stroke-width:2}
 .gBt{font:700 12px Consolas,monospace;fill:#1f2937;text-anchor:middle}.gBt2{font:12px Consolas,monospace;fill:#1d4ed8;text-anchor:middle}
 .helpLink{color:#2563eb;cursor:pointer;text-decoration:underline}
+/* 레슨 모드 */
+#lessonBtn{background:#0f766e!important;border-color:#14b8a6!important;font-weight:700}
+#lessonBtn.active{background:#0d9488!important;box-shadow:0 0 0 2px #5eead4 inset}
+#lsnDock{position:absolute;left:0;right:0;bottom:0;display:none;z-index:4;background:linear-gradient(#f8fafc,#eef2f7);border-top:2px solid #1e293b;padding:8px 10px 10px}
+#stage.lsn #lsnDock{display:block}
+#stage.lsn #status,#stage.lsn #minimap{bottom:104px}
+.lhead{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:12px;color:#334155}
+.lhead b{letter-spacing:.06em}.lhead .lmotto{color:#64748b;letter-spacing:.18em;font-size:11px}
+.lhead button{margin-left:auto;padding:2px 9px}
+#lsnCards{display:flex;gap:8px;overflow-x:auto}
+.lcard{display:flex;align-items:center;gap:10px;min-width:200px;flex:1;text-align:left;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:10px;background:#fff;position:relative}
+.lcard.cur{border-color:#0d9488;box-shadow:0 0 0 2px #99f6e4}
+.lcard .lnum{width:28px;height:28px;flex:none;border-radius:8px;background:#1e293b;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.lcard .ltxt b{display:block;font-size:13px}.lcard .ltxt small{color:#64748b;font-size:11px}
+.lcard .ldone{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;background:#0d9488;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
+#coach{position:absolute;top:12px;right:12px;width:340px;max-width:calc(100% - 24px);max-height:calc(100% - 130px);overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.22);padding:12px 14px;display:none;z-index:6;line-height:1.6}
+#coach.open{display:block}
+.chead{display:flex;align-items:center}.ctitle{font-weight:800;font-size:14px}.chead button{margin-left:auto;padding:1px 8px}
+.chips{display:flex;align-items:center;gap:4px;margin:8px 0 6px;font-size:11px;letter-spacing:.04em}
+.chip{padding:2px 8px;border-radius:999px;color:#64748b;border:1px solid #e2e8f0}
+.chip.cur.on{background:#16a34a;color:#fff;border-color:#16a34a}.chip.cur.trip{background:#dc2626;color:#fff;border-color:#dc2626}.chip.cur.learn{background:#2563eb;color:#fff;border-color:#2563eb}
+.chips .dot{color:#cbd5e1}
+.bars{display:flex;gap:3px;margin-bottom:6px}.bars i{flex:1;height:5px;border-radius:3px;background:#e2e8f0}
+.bars i.done.on,.bars i.now.on{background:#16a34a}.bars i.done.trip,.bars i.now.trip{background:#dc2626}.bars i.done.learn,.bars i.now.learn{background:#2563eb}
+.bars i.now{opacity:.55}
+.cstep{font-size:11px;color:#64748b;font-weight:700;letter-spacing:.08em}
+.say{font-size:13.5px;margin:4px 0 6px}.say p{margin:0 0 8px}
+.tip{font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:5px 9px;margin:6px 0}
+#coach .act{display:block;width:100%;margin:8px 0 4px;padding:8px;background:#0f766e;color:#fff;border-color:#0f766e;font-weight:700}
+.hold{height:4px;background:#e2e8f0;border-radius:2px;margin:6px 0;overflow:hidden}.hold span{display:block;height:100%;width:0;background:#0d9488;transition:width .1s}
+.quiz{margin-top:8px;border-top:1px dashed #cbd5e1;padding-top:8px}.quiz>b{display:block;margin-bottom:6px}
+.quiz button[data-q]{display:block;width:100%;text-align:left;margin:4px 0;padding:7px 9px}
+.quiz button.right{background:#dcfce7;border-color:#16a34a}.quiz button.wrong{background:#fee2e2;border-color:#dc2626}
+.good{color:#166534;margin:6px 0}.bad{color:#b91c1c;margin:6px 0}
+.cfoot{display:flex;gap:6px;margin-top:10px}.cfoot button{flex:1;padding:4px;font-size:12px}
+.lost{margin-top:8px;color:#b91c1c}
 /* 래더 편집기 */
 #ladder{position:absolute;left:0;right:0;bottom:0;height:54%;background:#fff;border-top:3px solid #1e293b;display:none;flex-direction:column;box-shadow:0 -6px 20px rgba(0,0,0,.15);z-index:5}
 #ladder.open{display:flex}
@@ -212,7 +248,7 @@ input.bad{border-color:#dc2626;background:#fee2e2}
   <span class="sep"></span>
   <button id="delSel">선택 삭제</button><button id="delLinks">연결 모두 해제</button><button id="clearAll">새로 시작</button>
   <span class="sep"></span>
-  <button id="guideBtn">📘 PLC 가이드</button>
+  <button id="lessonBtn">🎓 레슨</button><button id="guideBtn">📘 PLC 가이드</button>
   <span class="sep"></span>
   <button id="saveBtn">파일 저장</button><button id="loadBtn">파일 열기</button>
   <input type="file" id="fileIn" accept=".json" hidden>
@@ -247,6 +283,8 @@ input.bad{border-color:#dc2626;background:#fee2e2}
       </div>
       <div class="ldfoot"><button id="ldAdd" class="pri">+ 렁 추가</button><button id="ldClear">전체 지우기</button><button id="ldCmtBtn">🏷 코멘트</button><button id="ldIL">니모닉 보기</button><button id="ldRef">📗 명령어 참조</button><button id="ldHelp">📘 래더 작성법</button><span class="muted">빨간 칸은 잘못된 디바이스입니다. 모니터의 X 를 클릭하면 배선 없이 강제 ON/OFF 할 수 있습니다.</span></div>
     </div>
+    <div id="coach"></div>
+    <div id="lsnDock"><div class="lhead"><b>🎓 레슨 · 전기공압 기초</b><span class="lmotto">켜 보기 · 고장 내 보기 · 이해하기</span><button id="lsnClose">접기 ✕</button></div><div id="lsnCards"></div></div>
     <div id="toast"></div>
   </div>
   <aside id="side">
@@ -271,6 +309,7 @@ input.bad{border-color:#dc2626;background:#fee2e2}
 <script src="js/plclink.js"></script>
 <script src="js/challenge.js"></script>
 <script src="js/guide.js"></script>
+<script src="js/lessons.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
